@@ -1,0 +1,97 @@
+from case_engine import run_case
+
+def play_ashes_of_the_past(saved_state=None, header_func=None):
+    case_data = {
+        "title": "Ashes of the Past",
+        "difficulty": "Medium",
+        "story": "An old family house catches fire shortly before it is scheduled to be sold. Nobody is injured, but important property documents are destroyed. The homeowner insists someone deliberately started the fire.",
+        "objective": "Investigate what was destroyed, determine who benefited from the fire, and prove who caused it.",
+        "suspects": {
+            "1": {
+                "name": "Homeowner's brother",
+                "relation": "Brother",
+                "alibi": "I was nowhere near the house that night.",
+                "statement": "The property transfer was completely legitimate.",
+                "trust": 45,
+                "suspicion": 30,
+                "unlocks": {
+                    "E04": ("I must have dropped my key ring during an earlier visit.", "suspicion", 20),
+                    "E07": ("That signature report is wrong! I didn't forge anything.", "suspicion", 25),
+                },
+            },
+            "2": {
+                "name": "Property dealer",
+                "relation": "Real estate broker",
+                "alibi": "I stayed at my office reviewing sale contracts.",
+                "statement": "The sale was delayed by a sudden title dispute.",
+                "trust": 50,
+                "suspicion": 20,
+                "unlocks": {},
+            },
+            "3": {
+                "name": "Former tenant",
+                "relation": "Previous occupant",
+                "alibi": "I moved out months ago and stayed across town.",
+                "statement": "I had no grudge left against the family.",
+                "trust": 45,
+                "suspicion": 20,
+                "unlocks": {},
+            },
+            "4": {
+                "name": "Neighbour",
+                "relation": "Next-door resident",
+                "alibi": "I was home watching from my front window.",
+                "statement": "I saw someone near the house shortly before the fire.",
+                "trust": 55,
+                "suspicion": 10,
+                "unlocks": {},
+            },
+            "5": {
+                "name": "Family accountant",
+                "relation": "Accountant",
+                "alibi": "I was working on the property records at my office.",
+                "statement": "One of the transfer signatures did not look genuine.",
+                "trust": 55,
+                "suspicion": 15,
+                "unlocks": {},
+            },
+        },
+        "locations": {
+            "1": {"name": "L01 - Burned Living Room", "objects": {"1": {"name": "Damaged cabinet - Burned property documents", "evidence": "E01"}, "2": {"name": "Investigator's folder - Fire investigation report", "evidence": "E02"}}},
+            "2": {"name": "L02 - Basement", "objects": {"1": {"name": "Storage box - Insurance records", "evidence": "E03"}}},
+            "3": {"name": "L03 - Backyard", "objects": {"1": {"name": "Ground near shed - Dropped key ring", "evidence": "E04"}}},
+            "4": {"name": "L04 - Neighbour's House", "objects": {"1": {"name": "Neighbour - Witness statement", "evidence": "E05"}}},
+            "5": {"name": "L05 - Property Office", "objects": {"1": {"name": "Filing cabinet - Duplicate property agreement", "evidence": "E06"}, "2": {"name": "Family accountant - Forged signature report", "evidence": "E07"}}},
+            "6": {"name": "L06 - House Entrance", "objects": {"1": {"name": "Homeowner's phone - Threatening messages", "evidence": "E08"}}},
+        },
+        "evidence": {
+            "E01": {"description": "Burned fragments contain the original homeowner's name.", "location": "L01 - Burned Living Room", "object": "Damaged cabinet"},
+            "E02": {"description": "Fire investigation report confirms the fire was deliberately caused.", "location": "L01 - Burned Living Room", "object": "Investigator's folder"},
+            "E03": {"description": "Homeowner had not recently increased insurance coverage, weakening insurance-fraud theory.", "location": "L02 - Basement", "object": "Storage box"},
+            "E04": {"description": "A dropped key ring belonging to the homeowner's brother was found near the shed.", "location": "L03 - Backyard", "object": "Ground near shed"},
+            "E05": {"description": "The neighbour saw the homeowner's brother at the property shortly before the fire.", "location": "L04 - Neighbour's House", "object": "Neighbour"},
+            "E06": {"description": "Duplicate agreement reveals the property was transferred into the brother's name.", "location": "L05 - Property Office", "object": "Filing cabinet"},
+            "E07": {"description": "Family accountant confirms the homeowner's signature on the transfer agreement was forged.", "location": "L05 - Property Office", "object": "Family accountant"},
+            "E08": {"description": "Threatening messages show the brother demanded the homeowner stop investigating the transfer.", "location": "L06 - House Entrance", "object": "Homeowner's phone"},
+        },
+        "connections": [
+            (["E01", "E06"], "The original and duplicate property documents contradict each other.", "1", 15),
+            (["E06", "E07"], "The brother used a forged signature to transfer the family property into his name.", "1", 25),
+            (["E04", "E05"], "The key ring and witness statement place the brother at the house before the fire.", "1", 20),
+            (["E02", "E08"], "The deliberate fire and threats point to destroying evidence of the transfer.", "1", 15),
+        ],
+        "hints": {
+            "1": "Investigate what was destroyed, not just the damaged house.",
+            "2": "Compare the original and duplicate property documents.",
+            "3": "Talk to the neighbour and inspect the backyard near the shed.",
+        },
+        "solution": {
+            "culprit": "1",
+            "motive": "2",
+            "motive_options": {"1": "Insurance payout", "2": "Destroying proof of fraudulent property transfer", "3": "Tenant dispute", "4": "Accidental fire"},
+            "min_evidence": 4,
+            "required_all": ["E02", "E05", "E06", "E07"],
+            "ending": "The house contained original documents proving the homeowner's brother had fraudulently transferred family property into his own name. The fire was meant to destroy that evidence.",
+        },
+    }
+    return run_case(case_data, saved_state, header_func)
