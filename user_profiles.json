@@ -4,5 +4,11 @@
         "email": "syedmmesum712@gmail.com",
         "password_hashed": "$2b$12$a6QSdqjxZroDWpK3WbiT4uRheYblmwuFzEU66DVi6jYQWUGk3HsFS",
         "total_score": 0
+    },
+    {
+        "username": "@iman",
+        "email": "imanzahra5656@gmail.com",
+        "password_hashed": "$2b$12$JTLbVL583dIJxs1/rsZKV.0dGtacmIVpv6alSx9haizJf91pFcEfK",
+        "total_score": 0
     }
 ]
