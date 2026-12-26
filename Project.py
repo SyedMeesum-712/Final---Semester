@@ -12,9 +12,26 @@ from the_stolen_answers import play_the_stolen_answers
 from ashes_of_the_past import play_ashes_of_the_past
 from the_vanishing_guest import play_the_vanishing_guest
 
+ADMIN_USERNAME = "Admin"
+ADMIN_EMAIL = "admin@thelastwitness.com"
+ADMIN_PASSWORD_PLAIN = "Admin@1234"
+
+ACHIEVEMENTS = [
+    ("First Case Closed", "Complete 1 case."),
+    ("Veteran Detective", "Complete 5 cases."),
+    ("Case Closer", "Solve any case correctly."),
+    ("Speed Investigator", "Solve a case in 5 minutes or less."),
+    ("Evidence Master", "Collect all evidence in a case."),
+    ("Mastermind", "Discover all clue connections in a case."),
+    ("Zero Hints", "Solve a case without using any hints."),
+    ("Flawless Accusation", "Solve a case with 0 wrong accusations."),
+    ("Master Detective", "Score 90 or higher in a case."),
+]
+
 user_profiles = []
 screen = ""
 current_user = "Guest"
+is_admin = False
 login_time = "Not logged in"
 session_start_time = None
 header_start_time = time.time()
@@ -37,6 +54,29 @@ CASE_FUNCTIONS = {
     "The Vanishing Guest": play_the_vanishing_guest,
 }
 
+def my_len(seq):
+    count = 0
+    for _ in seq:
+        count += 1
+    return count
+
+def my_max(a, b):
+    if a >= b:
+        return a
+    return b
+
+def my_min(a, b):
+    if a <= b:
+        return a
+    return b
+
+def count_solved(completed):
+    total = 0
+    for c in completed:
+        if c.get("solved"):
+            total += 1
+    return total
+
 def load_json_file(path, default):
     try:
         with open(path, "r") as file:
@@ -51,10 +91,46 @@ def save_json_file(path, data):
     except OSError:
         print(f"\nError: could not save {path}.")
 
+def hash_password(plain_password):
+    salt = bcrypt.gensalt()
+    pw_bytes = plain_password.encode("utf-8")
+    return bcrypt.hashpw(pw_bytes, salt).decode("utf-8")
+
+def verify_password(plain_password, hashed_str):
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_str.encode("utf-8"))
+    except ValueError:
+        return False
+
+def ensure_admin_account():
+    global user_profiles
+    found = False
+    for profile in user_profiles:
+        if profile.get("username") == ADMIN_USERNAME:
+            profile["email"] = ADMIN_EMAIL
+            profile["role"] = "admin"
+            if not profile.get("password_hashed") or not verify_password(ADMIN_PASSWORD_PLAIN, profile["password_hashed"]):
+                profile["password_hashed"] = hash_password(ADMIN_PASSWORD_PLAIN)
+            found = True
+    if not found:
+        admin_data = {
+            "username": ADMIN_USERNAME,
+            "email": ADMIN_EMAIL,
+            "password_hashed": hash_password(ADMIN_PASSWORD_PLAIN),
+            "total_score": 0,
+            "role": "admin",
+        }
+        user_profiles.append(admin_data)
+    save_json_file("user_profiles.json", user_profiles)
+
 def data_importer():
     global user_profiles
     data = load_json_file("user_profiles.json", [])
-    user_profiles = data if isinstance(data, list) else []
+    if type(data) == list:
+        user_profiles = data
+    else:
+        user_profiles = []
+    ensure_admin_account()
 
 def clear_screen():
     os.system('cls' if os.name == 'nt' else 'clear')
@@ -73,7 +149,7 @@ def format_header_line():
     out_dur = 2.0
     in_dur = 2.0
     cycle = still_dur + out_dur + in_dur
-    t = max(0.0, time.time() - header_start_time)
+    t = my_max(0.0, time.time() - header_start_time)
     state = int(t // cycle) % 2
     next_state = (state + 1) % 2
     in_cycle = t % cycle
@@ -81,24 +157,30 @@ def format_header_line():
         ("The Last Witness", "Software Engineering (B) - Fall 2026"),
         (current_user, get_session_str()),
     ]
-    old_left, old_right = headers[state][0][:LEFT_W], headers[state][1][:RIGHT_W]
-    new_left, new_right = headers[next_state][0][:LEFT_W], headers[next_state][1][:RIGHT_W]
+    old_left = headers[state][0][:LEFT_W]
+    old_right = headers[state][1][:RIGHT_W]
+    new_left = headers[next_state][0][:LEFT_W]
+    new_right = headers[next_state][1][:RIGHT_W]
+    old_l_len = my_len(old_left)
+    old_r_len = my_len(old_right)
+    new_l_len = my_len(new_left)
+    new_r_len = my_len(new_right)
 
     if in_cycle < still_dur:
         return f"{old_left:<{LEFT_W}}{' ' * GAP_W}{old_right:>{RIGHT_W}}"
     elif in_cycle < still_dur + out_dur:
         progress = (in_cycle - still_dur) / out_dur
-        kl = int(progress * len(old_left))
-        kr = int(progress * len(old_right))
-        left_part = old_left[:max(0, len(old_left) - kl)].rjust(len(old_left)).ljust(LEFT_W)
-        right_part = old_right[min(len(old_right), kr):].ljust(len(old_right)).rjust(RIGHT_W)
+        kl = int(progress * old_l_len)
+        kr = int(progress * old_r_len)
+        left_part = old_left[:my_max(0, old_l_len - kl)].rjust(old_l_len).ljust(LEFT_W)
+        right_part = old_right[my_min(old_r_len, kr):].ljust(old_r_len).rjust(RIGHT_W)
         return f"{left_part}{' ' * GAP_W}{right_part}"
     else:
         progress = (in_cycle - still_dur - out_dur) / in_dur
-        kl = int(progress * len(new_left))
-        kr = int(progress * len(new_right))
-        left_part = new_left[:min(len(new_left), kl)].rjust(len(new_left)).ljust(LEFT_W)
-        right_part = new_right[max(0, len(new_right) - kr):].ljust(len(new_right)).rjust(RIGHT_W)
+        kl = int(progress * new_l_len)
+        kr = int(progress * new_r_len)
+        left_part = new_left[:my_min(new_l_len, kl)].rjust(new_l_len).ljust(LEFT_W)
+        right_part = new_right[my_max(0, new_r_len - kr):].ljust(new_r_len).rjust(RIGHT_W)
         return f"{left_part}{' ' * GAP_W}{right_part}"
 
 def update_header_top():
@@ -148,8 +230,9 @@ def get_int_input(prompt):
 
 def sort_by_key_desc(items, key_name):
     result = list(items)
-    for i in range(len(result)):
-        for j in range(i + 1, len(result)):
+    n = my_len(result)
+    for i in range(n):
+        for j in range(i + 1, n):
             val_i = result[i].get(key_name, 0)
             val_j = result[j].get(key_name, 0)
             if val_j > val_i:
@@ -158,6 +241,63 @@ def sort_by_key_desc(items, key_name):
                 result[j] = temp
     return result
 
+def get_rank_from_score(score_val):
+    if score_val >= 90:
+        return "Master Detective"
+    elif score_val >= 75:
+        return "Elite Investigator"
+    elif score_val >= 60:
+        return "Senior Detective"
+    elif score_val >= 40:
+        return "Detective"
+    return "Rookie Investigator"
+
+def award_achievements(player_data, finish_data):
+    if "achievements" not in player_data or type(player_data["achievements"]) != list:
+        player_data["achievements"] = []
+    unlocked = player_data["achievements"]
+    newly_unlocked = []
+
+    def unlock(title):
+        if title not in unlocked:
+            unlocked.append(title)
+            newly_unlocked.append(title)
+
+    completed = player_data.get("completed_cases", [])
+    total_completed = my_len(completed)
+    if total_completed >= 1:
+        unlock("First Case Closed")
+    if total_completed >= 5:
+        unlock("Veteran Detective")
+
+    if finish_data.get("solved"):
+        unlock("Case Closer")
+        if finish_data.get("elapsed_seconds", 9999) <= 300:
+            unlock("Speed Investigator")
+        if finish_data.get("hints_used_count", 1) == 0:
+            unlock("Zero Hints")
+        if finish_data.get("wrong_accusations", 1) == 0:
+            unlock("Flawless Accusation")
+
+    total_ev = finish_data.get("total_evidence_count", 0)
+    if total_ev > 0 and my_len(finish_data.get("collected_evidence", [])) >= total_ev:
+        unlock("Evidence Master")
+
+    total_conn = finish_data.get("total_connections_count", 0)
+    if total_conn > 0 and my_len(finish_data.get("discovered_links", [])) >= total_conn:
+        unlock("Mastermind")
+
+    if finish_data.get("score", 0) >= 90:
+        unlock("Master Detective")
+
+    return newly_unlocked
+
+def show_achievements_list(unlocked):
+    print(f"\nACHIEVEMENTS ({my_len(unlocked)} / {my_len(ACHIEVEMENTS)}):")
+    for title, desc in ACHIEVEMENTS:
+        mark = "[✓]" if title in unlocked else "[ ]"
+        print(f"  {mark} {title} - {desc}")
+
 def launch_case(case_func, saved_state=None):
     player_data = load_json_file(current_user + ".json", {})
     result = case_func(saved_state, print_header)
@@ -165,21 +305,28 @@ def launch_case(case_func, saved_state=None):
     result_data = result[1]
 
     if result_type == 1:
-        if "unfinished_games" not in player_data or not isinstance(player_data["unfinished_games"], dict):
+        if "unfinished_games" not in player_data or type(player_data["unfinished_games"]) != dict:
             player_data["unfinished_games"] = {}
         player_data["unfinished_games"][result_data["case_name"]] = result_data
     elif result_type == 2:
-        if "completed_cases" not in player_data or not isinstance(player_data["completed_cases"], list):
+        if "completed_cases" not in player_data or type(player_data["completed_cases"]) != list:
             player_data["completed_cases"] = []
         player_data["completed_cases"].append(result_data)
         player_data["total_score"] = player_data.get("total_score", 0) + result_data["score"]
         unfinished = player_data.get("unfinished_games", {})
-        if result_data["case_name"] in unfinished:
+        if type(unfinished) == dict and result_data["case_name"] in unfinished:
             del unfinished[result_data["case_name"]]
+        new_ach = award_achievements(player_data, result_data)
         for profile in user_profiles:
             if profile["username"] == current_user:
                 profile["total_score"] = profile.get("total_score", 0) + result_data["score"]
         save_json_file("user_profiles.json", user_profiles)
+        if my_len(new_ach) > 0:
+            print_header()
+            print("========== ACHIEVEMENTS UNLOCKED ==========")
+            for title in new_ach:
+                print(f"  [★] {title}")
+            live_input("\n\nPress Enter to continue...")
 
     save_json_file(current_user + ".json", player_data)
 
@@ -187,7 +334,6 @@ def get_password_live(prompt, enable_toggle, frame_time, show_status=True):
     password = ""
     show_password = False
     needs_redraw = True
-    last_hdr = 0.0
     print("\033[s", end="", flush=True)
     while True:
         loop_start_pw = time.perf_counter()
@@ -197,7 +343,7 @@ def get_password_live(prompt, enable_toggle, frame_time, show_status=True):
                 msvcrt.getwch()
             elif ch in ("\r", "\n"):
                 print("\033[u\033[J", end="", flush=True)
-                print(prompt + "*" * len(password))
+                print(prompt + "*" * my_len(password))
                 break
             elif ch == "\x08":
                 password = password[:-1]
@@ -212,7 +358,7 @@ def get_password_live(prompt, enable_toggle, frame_time, show_status=True):
                 needs_redraw = True
 
         if needs_redraw:
-            display = password if show_password else "*" * len(password)
+            display = password if show_password else "*" * my_len(password)
             print("\033[u\033[J", end="")
             print(f"{prompt}{display}")
             if enable_toggle:
@@ -231,53 +377,208 @@ def get_password_live(prompt, enable_toggle, frame_time, show_status=True):
             time.sleep(frame_time - elapsed_pw)
     return password
 
-def check_username(username : str) :
+def check_username(username):
+    if username.strip() == "":
+        return [False, "empty"]
+    if username.lower() == ADMIN_USERNAME.lower():
+        return [False, "reserved"]
     for i in username:
-        if not(i == '@' or i == '_'):
+        if not (i == '@' or i == '_'):
             if i.isalnum() == False:
-                return [False,'special chracter']
+                return [False, 'special chracter']
     for data_ in user_profiles:
-        if data_["username"] == username:
+        if data_["username"].lower() == username.lower():
             return [False, 'not_unique']
-    return [True , "valid"]
- 
-def password_check(password : str) :
+    return [True, "valid"]
+
+def password_check(password):
     pass_has_lower = False
     pass_has_upper = False
     pass_has_specail = False
     pass_space = True
 
     password_status = {
-        "Password shall have at least 1 lowwer case :" : pass_has_lower,
-        "Password shall have at least 1 uppercase :" : pass_has_upper,
+        "Password shall have at least 1 lowwer case :": pass_has_lower,
+        "Password shall have at least 1 uppercase :": pass_has_upper,
         "Password shall have at least 1 special character : ": pass_has_specail,
-        "Password can not contain any spaces :" : pass_space,
+        "Password can not contain any spaces :": pass_space,
     }
     for i in password:
-        if i.isalnum() == False :
+        if i.isalnum() == False:
             password_status["Password shall have at least 1 special character : "] = True
-        if not(i.upper() == i) :
+        if not (i.upper() == i):
             password_status["Password shall have at least 1 lowwer case :"] = True
-        if not(i.lower() == i) :
+        if not (i.lower() == i):
             password_status["Password shall have at least 1 uppercase :"] = True
-        if (i == " "):
+        if i == " ":
             password_status["Password can not contain any spaces :"] = False
 
-    password_valid_result = password_status["Password shall have at least 1 uppercase :"] and password_status["Password shall have at least 1 lowwer case :"] and password_status["Password shall have at least 1 special character : "] and password_status["Password can not contain any spaces :"]
-    return ([password_valid_result , password_status])
+    password_valid_result = (
+        my_len(password) > 0
+        and password_status["Password shall have at least 1 uppercase :"]
+        and password_status["Password shall have at least 1 lowwer case :"]
+        and password_status["Password shall have at least 1 special character : "]
+        and password_status["Password can not contain any spaces :"]
+    )
+    return [password_valid_result, password_status]
 
-def login_validator(username : str , password : str):
+def login_validator(username, password):
+    if username == ADMIN_USERNAME:
+        for data_ in user_profiles:
+            if data_.get("username") == ADMIN_USERNAME:
+                return verify_password(password, data_.get("password_hashed", ""))
+        return False
     for data_ in user_profiles:
         if username == data_["username"]:
-            hash_password_str = data_["password_hashed"]
-            new_password_byte = password.encode("utf-8")
-            hash_password_byte = hash_password_str.encode("utf-8")
+            return verify_password(password, data_["password_hashed"])
+    return False
 
-            if (bcrypt.checkpw(new_password_byte , hash_password_byte)):
-                return True
+def find_profile(username):
+    for profile in user_profiles:
+        if profile.get("username") == username:
+            return profile
+    return None
+
+def admin_panel():
+    if not is_admin:
+        print("\nAccess denied. Admin credentials required.")
+        live_input("\n\nPress Enter to continue...")
+        return
+    while True:
+        print_header()
+        print("========== ADMIN PANEL ==========")
+        print("1. View All Accounts (with Hashed Passwords)")
+        print("2. Overall System Statistics")
+        print("0. Back")
+        choice = get_int_input("\n\nEnter your choice (0-2) : ")
+        if choice == 0:
+            break
+        elif choice == 1:
+            print_header()
+            print("========== ALL REGISTERED ACCOUNTS ==========")
+            idx = 1
+            for p in user_profiles:
+                role = p.get("role", "player")
+                print(f"\n{idx}. Username : {p.get('username', '')}  [{role.upper()}]")
+                print(f"   Email    : {p.get('email', '')}")
+                print(f"   Score    : {p.get('total_score', 0)}")
+                print(f"   Hash     : {p.get('password_hashed', '')}")
+                idx += 1
+            live_input("\n\nPress Enter to continue...")
+        elif choice == 2:
+            print_header()
+            print("========== SYSTEM STATISTICS ==========")
+            total_accounts = my_len(user_profiles)
+            total_players = 0
+            total_completed = 0
+            total_solved = 0
+            total_unfinished = 0
+            top_name = "None"
+            top_score = -1
+            for p in user_profiles:
+                uname = p.get("username", "")
+                if uname == ADMIN_USERNAME:
+                    continue
+                total_players += 1
+                sc = p.get("total_score", 0)
+                if sc > top_score:
+                    top_score = sc
+                    top_name = uname
+                pdata = load_json_file(uname + ".json", {})
+                comp = pdata.get("completed_cases", [])
+                if type(comp) == list:
+                    total_completed += my_len(comp)
+                    total_solved += count_solved(comp)
+                unf = pdata.get("unfinished_games", {})
+                if type(unf) == dict:
+                    total_unfinished += my_len(unf)
+            print(f"\nTotal Accounts       : {total_accounts}")
+            print(f"Total Players        : {total_players}")
+            print(f"Total Cases Finished : {total_completed}")
+            print(f"Total Cases Solved   : {total_solved}")
+            print(f"Active Saved Games   : {total_unfinished}")
+            if top_score >= 0:
+                print(f"Top Detective        : {top_name} ({top_score} pts)")
+            live_input("\n\nPress Enter to continue...")
+        else:
+            print("\nInvalid choice.")
+            live_input("\n\nPress Enter to continue...")
+
+def profile_tab():
+    while True:
+        print_header()
+        profile = find_profile(current_user)
+        email_val = profile.get("email", "") if profile else ""
+        player_data = load_json_file(current_user + ".json", {})
+        completed = player_data.get("completed_cases", [])
+        if type(completed) != list:
+            completed = []
+        unfinished = player_data.get("unfinished_games", {})
+        if type(unfinished) != dict:
+            unfinished = {}
+        achievements = player_data.get("achievements", [])
+        if type(achievements) != list:
+            achievements = []
+        total_score = player_data.get("total_score", 0)
+        best_score = 0
+        for c in completed:
+            if c.get("score", 0) > best_score:
+                best_score = c.get("score", 0)
+
+        print("========== DETECTIVE PROFILE ==========")
+        print(f"Username       : {current_user}")
+        print(f"Email          : {email_val}")
+        print(f"Total Score    : {total_score}")
+        print(f"Best Case Rank : {get_rank_from_score(best_score)}")
+        print(f"Cases Played   : {my_len(completed)}")
+        print(f"Cases Solved   : {count_solved(completed)}")
+        print(f"Saved Games    : {my_len(unfinished)}")
+        show_achievements_list(achievements)
+
+        print("\n1. Update Email")
+        print("2. Change Password")
+        print("0. Back")
+        choice = get_int_input("\n\nEnter your choice (0-2) : ")
+        if choice == 0:
+            break
+        elif choice == 1:
+            if is_admin:
+                print("\nAdmin email (admin@thelastwitness.com) cannot be changed.")
+                live_input("\n\nPress Enter to continue...")
+                continue
+            new_email = live_input("\n\nEnter new email : ").strip()
+            if "@" not in new_email or new_email == "":
+                print("\nInvalid email address.")
             else:
-                return False 
-
+                if profile:
+                    profile["email"] = new_email
+                    save_json_file("user_profiles.json", user_profiles)
+                print("\nEmail updated successfully!")
+            live_input("\n\nPress Enter to continue...")
+        elif choice == 2:
+            if is_admin:
+                print("\nAdmin credentials cannot be changed.")
+                live_input("\n\nPress Enter to continue...")
+                continue
+            print("\n")
+            old_pw = get_password_live("Enter current password : ", False, frame_time, show_status=False)
+            if not profile or not verify_password(old_pw, profile.get("password_hashed", "")):
+                print("\nCurrent password is incorrect.")
+                live_input("\n\nPress Enter to continue...")
+                continue
+            enable_toggle = live_input("\n\nEnable show/hide password toggle? (y/n) : ").strip().lower() == "y"
+            print("\n")
+            new_pw = get_password_live("Enter new password : ", enable_toggle, frame_time, show_status=True)
+            if not password_check(new_pw)[0]:
+                print("\nNew password does not meet security rules.")
+            else:
+                profile["password_hashed"] = hash_password(new_pw)
+                save_json_file("user_profiles.json", user_profiles)
+                print("\nPassword updated successfully!")
+            live_input("\n\nPress Enter to continue...")
+        else:
+            print("\nInvalid choice.")
+            live_input("\n\nPress Enter to continue...")
 
 data_importer()
 
@@ -305,7 +606,6 @@ Summary : The player first registers or logs in. After login, the player opens t
         Press 0 for Exit"""
 
     screen = intro_message
-
     print(screen)
 
     type_login = get_int_input("\n\nEnter your choice : ")
@@ -313,42 +613,45 @@ Summary : The player first registers or logs in. After login, the player opens t
     if type_login == 0:
         running = False
         continue
-    if type_login not in (1, 2):
+    if type_login != 1 and type_login != 2:
         print("\nInvalid choice. Please enter 0, 1, or 2.")
         live_input("\n\nPress Enter to continue...")
         continue
 
     logged_in = False
+    is_admin = False
 
     user_data = {
-        "username" :"",
-        "email" : "",
-        "password_hashed" : "",
-        "total_score" : 0,
+        "username": "",
+        "email": "",
+        "password_hashed": "",
+        "total_score": 0,
     }
 
-    while(not(logged_in)):
+    while not logged_in:
         screen = ""
         print_header()
-        if(type_login == 1):
+        if type_login == 1:
             print("LOGIN")
-            username_ = input("\n\nEnter your Username : ")
+            username_ = live_input("\n\nEnter your Username : ").strip()
             print("\n")
             password = get_password_live("Enter your password : ", False, frame_time, show_status=False)
-            log_in_valid = login_validator(username_ , password)
-            if (log_in_valid):
+            log_in_valid = login_validator(username_, password)
+            if log_in_valid:
                 current_user = username_
+                is_admin = (username_ == ADMIN_USERNAME)
                 login_time = time.strftime("%Y-%m-%d %H:%M:%S")
                 session_start_time = time.time()
                 logged_in = True
             else:
                 print("\nInvalid username or password. Please try again.")
-                live_input("\n\nPress Enter to continue...")
+                retry = live_input("\n\nPress Enter to retry or type 0 to go back : ").strip()
+                if retry == "0":
+                    break
 
-
-        elif(type_login == 2):
+        elif type_login == 2:
             username_valid = False
-            while(not(username_valid)):
+            while not username_valid:
                 print_header()
                 screen = """
 Rules for Usernames :
@@ -362,39 +665,33 @@ Rules for passowrd:
     4. The password can not contain any spaces.
 """
                 print(screen)
-                username_ = input("\n\nEnter your Username : ")
+                username_ = live_input("\n\nEnter your Username : ").strip()
                 username_result = check_username(username_)
-                if(username_result[0]):
+                if username_result[0]:
                     username_valid = True
                     user_data["username"] = username_
-                    enable_toggle = input("\n\nEnable show/hide password toggle? (y/n) : ").strip().lower() == "y"
+                    enable_toggle = live_input("\n\nEnable show/hide password toggle? (y/n) : ").strip().lower() == "y"
                     print("\n")
                     password = get_password_live("Enter your password : ", enable_toggle, frame_time)
                     password_check_valid = False
-                    while(not(password_check_valid)):
+                    while not password_check_valid:
                         password_valid = password_check(password)
-                        if(password_valid[0]):
-
-                            salt = bcrypt.gensalt()
-                            password_bytes = password.encode("utf-8")
-                            password_hashed_bytes = bcrypt.hashpw(password_bytes, salt)
-                            password_hashed = password_hashed_bytes.decode('utf-8')
-                            user_data["password_hashed"] = password_hashed
-
-                            email  = input("\n\nEnter your email : ")
+                        if password_valid[0]:
+                            user_data["password_hashed"] = hash_password(password)
+                            email = live_input("\n\nEnter your email : ").strip()
                             user_data["email"] = email
 
                             password_check_valid = True
                             current_user = username_
+                            is_admin = False
                             login_time = time.strftime("%Y-%m-%d %H:%M:%S")
                             session_start_time = time.time()
                             logged_in = True
 
                             user_profiles.append(user_data)
-
                             save_json_file("user_profiles.json", user_profiles)
-                            save_json_file(username_ + ".json", {"unfinished_games": {}, "completed_cases": [], "total_score": 0})
-                            print(f"Account opened succedfully !! for {username_}")
+                            save_json_file(username_ + ".json", {"unfinished_games": {}, "completed_cases": [], "total_score": 0, "achievements": []})
+                            print(f"\nAccount opened succedfully !! for {username_}")
                             live_input("\n\nPress Enter to continue...")
                         else:
                             print_header()
@@ -407,13 +704,12 @@ Rules for passowrd:
         3. It shall at least have 1 smalll letter.
         4. The password can not contain any spaces.
 """)
-                            enable_toggle = input("\n\nEnable show/hide password toggle? (y/n) : ").strip().lower() == "y"
+                            enable_toggle = live_input("\n\nEnable show/hide password toggle? (y/n) : ").strip().lower() == "y"
                             print("\n")
                             password = get_password_live("Re-enter your password : ", enable_toggle, frame_time)
                 else:
-                    print(f" Sorry! Your Username is not acceptable because it is {username_result[1]}")
-                    input("\n\nPress Enter to continue...")
-
+                    print(f"\nSorry! Your Username is not acceptable because it is {username_result[1]}")
+                    live_input("\n\nPress Enter to continue...")
         else:
             break
 
@@ -421,8 +717,56 @@ Rules for passowrd:
         continue
 
     game_on = True
-    while(game_on):
+    while game_on:
         print_header()
+
+        if is_admin:
+            print(f"""
+
+Welcome {current_user} ! (Administrator Mode)
+
+                Main Menu :
+    1. Admin Panel             : View all accounts, password hashes, and system stats
+    2. Profile                 : View Admin account details
+    3. Global Leaderboard      : View top detectives
+    4. Logout                  : Return to Login screen
+
+""")
+            menu_option = get_int_input("\n\nEnter your choice (1-4) : ")
+            if menu_option == 1:
+                admin_panel()
+            elif menu_option == 2:
+                profile_tab()
+            elif menu_option == 3:
+                print_header()
+                print("========== GLOBAL LEADERBOARD ==========")
+                all_profiles = load_json_file("user_profiles.json", [])
+                players_only = []
+                for p in all_profiles:
+                    if p.get("username") != ADMIN_USERNAME:
+                        players_only.append(p)
+                if my_len(players_only) == 0:
+                    print("\nNo players registered yet.")
+                else:
+                    ranked = sort_by_key_desc(players_only, "total_score")
+                    idx = 1
+                    for p in ranked:
+                        print(f"{idx}. {p.get('username', 'Unknown'):<25} Total Score: {p.get('total_score', 0)}")
+                        idx += 1
+                live_input("\n\nPress Enter to continue...")
+            elif menu_option == 4:
+                game_on = False
+                is_admin = False
+                print_header()
+                print("                         GOOD BYE!!")
+                current_user = "Guest"
+                login_time = "Not logged in"
+                session_start_time = None
+                live_input("\n\nPress Enter to return to Login screen...")
+            else:
+                print("\nInvalid option selected. Please enter 1-4.")
+                live_input("\n\nPress Enter to continue...")
+            continue
 
         print(f"""
 
@@ -432,16 +776,17 @@ Welcome {current_user} ! to THE LAST WITNESS.
     1. Start New case          : There's a new case on the board get to work
     2. Continue Investiigation : An unfinished investigation is still haunting you.
     3. Case Archives           : Revisit Old Cases.
-    4. Detective Statistic     : Chechk your Track Records
-    5. How to Play             : New to the game? Get yourself acquainted
-    6. Exit Game               : Even detectives need to clock out
+    4. Detective Statistic     : Check your Track Records & Leaderboards
+    5. Profile & Achievements  : View/update profile, password & achievements
+    6. How to Play             : New to the game? Get yourself acquainted
+    7. Exit Game               : Even detectives need to clock out
 
 """)
-        menu_option = get_int_input("\n\nEnter your choice (1-6) : ")
+        menu_option = get_int_input("\n\nEnter your choice (1-7) : ")
 
-        if(menu_option == 1):
+        if menu_option == 1:
             menu_option_valid = False
-            while (menu_option_valid == False):
+            while menu_option_valid == False:
                 print_header()
                 print("Welcome to New game ")
                 print("""
@@ -500,24 +845,26 @@ Welcome {current_user} ! to THE LAST WITNESS.
                     print("Invalid input please select difficulty level between 0 and 3!!")
                     live_input("\n\nPress Enter to continue...")
 
-        elif(menu_option == 2):
+        elif menu_option == 2:
             print_header()
             print("========== CONTINUE INVESTIGATION ==========")
             player_data = load_json_file(current_user + ".json", {})
             unfinished = player_data.get("unfinished_games", {})
-            if not isinstance(unfinished, dict) or not unfinished:
+            if type(unfinished) != dict or my_len(unfinished) == 0:
                 print("\nNo unfinished games found.")
                 live_input("\n\nPress Enter to continue...")
             else:
                 saved_names = list(unfinished.keys())
-                for idx, name in enumerate(saved_names, start=1):
+                idx = 1
+                for name in saved_names:
                     state = unfinished[name]
-                    ev_count = len(state.get("collected_evidence", []))
+                    ev_count = my_len(state.get("collected_evidence", []))
                     sc = state.get("score", 0)
                     print(f"{idx}. {name} | Score: {sc}/100 | Evidence: {ev_count}")
+                    idx += 1
                 print("0. Back")
                 pick = get_int_input("\n\nSelect saved case to resume : ")
-                if pick is not None and 1 <= pick <= len(saved_names):
+                if pick is not None and 1 <= pick <= my_len(saved_names):
                     chosen_name = saved_names[pick - 1]
                     case_func = CASE_FUNCTIONS.get(chosen_name)
                     if case_func:
@@ -529,20 +876,22 @@ Welcome {current_user} ! to THE LAST WITNESS.
                     print("\nInvalid selection.")
                     live_input("\n\nPress Enter to continue...")
 
-        elif(menu_option == 3):
+        elif menu_option == 3:
             print_header()
             print("========== CASE ARCHIVES ==========")
             player_data = load_json_file(current_user + ".json", {})
             completed = player_data.get("completed_cases", [])
-            if not completed:
+            if my_len(completed) == 0:
                 print("\nNo completed cases yet.")
             else:
-                for idx, item in enumerate(completed, start=1):
+                idx = 1
+                for item in completed:
                     status = "Solved" if item.get("solved") else "Failed"
                     print(f"{idx}. {item.get('case_name', 'Unknown')} | {status} | Score: {item.get('score', 0)}/100 | Rank: {item.get('rank', 'N/A')}")
+                    idx += 1
             live_input("\n\nPress Enter to continue...")
 
-        elif(menu_option == 4):
+        elif menu_option == 4:
             while True:
                 print_header()
                 print("========== STATISTICS & LEADERBOARDS ==========")
@@ -559,41 +908,54 @@ Welcome {current_user} ! to THE LAST WITNESS.
                     player_data = load_json_file(current_user + ".json", {})
                     completed = player_data.get("completed_cases", [])
                     unfinished = player_data.get("unfinished_games", {})
-                    solved_count = sum(1 for c in completed if c.get("solved"))
+                    achievements = player_data.get("achievements", [])
                     print(f"\nDetective: {current_user}")
                     print(f"Total Score: {player_data.get('total_score', 0)}")
-                    print(f"Completed Cases: {len(completed)} (Solved: {solved_count})")
-                    print(f"Unfinished Cases: {len(unfinished) if isinstance(unfinished, dict) else 0}")
+                    print(f"Completed Cases: {my_len(completed)} (Solved: {count_solved(completed)})")
+                    unf_count = my_len(unfinished) if type(unfinished) == dict else 0
+                    print(f"Unfinished Cases: {unf_count}")
+                    print(f"Achievements: {my_len(achievements)} / {my_len(ACHIEVEMENTS)}")
                     live_input("\n\nPress Enter to continue...")
                 elif sub == 2:
                     print_header()
                     print("========== LOCAL LEADERBOARD ==========")
                     player_data = load_json_file(current_user + ".json", {})
                     completed = player_data.get("completed_cases", [])
-                    if not completed:
+                    if my_len(completed) == 0:
                         print("\nNo completed cases yet.")
                     else:
                         ranked = sort_by_key_desc(completed, "score")
-                        for idx, c in enumerate(ranked, start=1):
+                        idx = 1
+                        for c in ranked:
                             status = "Solved" if c.get("solved") else "Failed"
                             print(f"{idx}. {c.get('case_name', 'Unknown')} | Score: {c.get('score', 0)}/100 | {status} | {c.get('rank', 'N/A')}")
+                            idx += 1
                     live_input("\n\nPress Enter to continue...")
                 elif sub == 3:
                     print_header()
                     print("========== GLOBAL LEADERBOARD ==========")
                     all_profiles = load_json_file("user_profiles.json", [])
-                    if not all_profiles:
+                    players_only = []
+                    for p in all_profiles:
+                        if p.get("username") != ADMIN_USERNAME:
+                            players_only.append(p)
+                    if my_len(players_only) == 0:
                         print("\nNo players registered yet.")
                     else:
-                        ranked = sort_by_key_desc(all_profiles, "total_score")
-                        for idx, p in enumerate(ranked, start=1):
+                        ranked = sort_by_key_desc(players_only, "total_score")
+                        idx = 1
+                        for p in ranked:
                             print(f"{idx}. {p.get('username', 'Unknown'):<25} Total Score: {p.get('total_score', 0)}")
+                            idx += 1
                     live_input("\n\nPress Enter to continue...")
                 else:
                     print("\nInvalid choice.")
                     live_input("\n\nPress Enter to continue...")
 
-        elif(menu_option == 5):
+        elif menu_option == 5:
+            profile_tab()
+
+        elif menu_option == 6:
             print_header()
             print("========== HOW TO PLAY ==========")
             print("\n1. Start a New Case or Continue an unfinished investigation.")
@@ -601,10 +963,11 @@ Welcome {current_user} ! to THE LAST WITNESS.
             print("3. Interrogate Suspects and present evidence to unlock new clues.")
             print("4. Use the Evidence Board to review collected clues and history.")
             print("5. Connect Evidence IDs to uncover deductions and earn points.")
-            print("6. Make a Final Accusation with the culprit, motive, and proof.")
+            print("6. Use Hints & Verify Evidence to check if clues are Reliable or Misleading.")
+            print("7. Make a Final Accusation with the culprit, motive, and proof.")
             live_input("\n\nPress Enter to continue...")
 
-        elif(menu_option == 6):
+        elif menu_option == 7:
             game_on = False
             print_header()
             print("                         GOOD BYE!!")
@@ -614,7 +977,7 @@ Welcome {current_user} ! to THE LAST WITNESS.
             live_input("\n\nPress Enter to return to Login screen...")
 
         else:
-            print("Invalid option selected. Please enter 1-6.")
+            print("Invalid option selected. Please enter 1-7.")
             live_input("\n\nPress Enter to continue...")
 
     elapsed = time.perf_counter() - loop_start

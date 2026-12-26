@@ -1,4 +1,33 @@
+import time
+
 def run_case(case_data, saved_state=None, header_func=None):
+    def my_len(seq):
+        count = 0
+        for _ in seq:
+            count += 1
+        return count
+
+    def clamp(val, low, high):
+        if val < low:
+            return low
+        if val > high:
+            return high
+        return val
+
+    def all_in(items, container):
+        for item in items:
+            if item not in container:
+                return False
+        return True
+
+    def has_duplicates(items):
+        seen = []
+        for item in items:
+            if item in seen:
+                return True
+            seen.append(item)
+        return False
+
     locations = case_data["locations"]
     evidence = case_data["evidence"]
     suspects = {}
@@ -15,6 +44,9 @@ def run_case(case_data, saved_state=None, header_func=None):
     discovered_links = []
     used_hints = []
     interrogation_history = {}
+    verified_evidence = {}
+    prior_elapsed = 0.0
+    case_start_time = time.time()
 
     if saved_state:
         score = saved_state.get("score", 0)
@@ -24,11 +56,16 @@ def run_case(case_data, saved_state=None, header_func=None):
         discovered_links = list(saved_state.get("discovered_links", []))
         used_hints = list(saved_state.get("used_hints", []))
         interrogation_history = dict(saved_state.get("interrogation_history", {}))
+        verified_evidence = dict(saved_state.get("verified_evidence", {}))
+        prior_elapsed = saved_state.get("elapsed_seconds", 0.0)
         saved_suspects = saved_state.get("suspect_stats", {})
         for key in suspects:
             if key in saved_suspects:
                 suspects[key]["trust"] = saved_suspects[key]["trust"]
                 suspects[key]["suspicion"] = saved_suspects[key]["suspicion"]
+
+    def get_elapsed_seconds():
+        return int(prior_elapsed + (time.time() - case_start_time))
 
     def show_header():
         if header_func:
@@ -40,7 +77,7 @@ def run_case(case_data, saved_state=None, header_func=None):
     def add_score(points, reason):
         nonlocal score
         prev = score
-        score = max(0, min(100, score + points))
+        score = clamp(score + points, 0, 100)
         diff = score - prev
         if diff > 0:
             print(f"\n[SCORE] +{diff} points: {reason}")
@@ -51,7 +88,7 @@ def run_case(case_data, saved_state=None, header_func=None):
         print(f"Score: {score} / 100")
 
     def update_stat(suspect_id, stat, points):
-        suspects[suspect_id][stat] = max(0, min(100, suspects[suspect_id][stat] + points))
+        suspects[suspect_id][stat] = clamp(suspects[suspect_id][stat] + points, 0, 100)
 
     def record_question(suspect_id, question, answer):
         if suspect_id not in interrogation_history:
@@ -82,6 +119,16 @@ def run_case(case_data, saved_state=None, header_func=None):
         print(f"\n[EVIDENCE COLLECTED] {ev_id}: {item['description']}")
         add_score(5, "Evidence collected: " + ev_id)
 
+    def verify_one_evidence(ev_id):
+        req_all = solution.get("required_all", [])
+        req_pool = solution.get("required_pool", [])
+        if ev_id in req_all or ev_id in req_pool:
+            return "RELIABLE"
+        for pair, text, target, pts in connections:
+            if ev_id in pair:
+                return "RELIABLE"
+        return "MISLEADING"
+
     def build_save_data():
         stats = {}
         for key in suspects:
@@ -95,6 +142,8 @@ def run_case(case_data, saved_state=None, header_func=None):
             "discovered_links": discovered_links,
             "used_hints": used_hints,
             "interrogation_history": interrogation_history,
+            "verified_evidence": verified_evidence,
+            "elapsed_seconds": get_elapsed_seconds(),
             "suspect_stats": stats,
         }
 
@@ -107,6 +156,11 @@ def run_case(case_data, saved_state=None, header_func=None):
             "wrong_accusations": wrong_accusations,
             "collected_evidence": collected_evidence,
             "discovered_links": discovered_links,
+            "elapsed_seconds": get_elapsed_seconds(),
+            "total_evidence_count": my_len(evidence),
+            "total_connections_count": my_len(connections),
+            "hints_used_count": my_len(used_hints),
+            "verified_evidence_count": my_len(verified_evidence),
         }
 
     def detective_board():
@@ -118,7 +172,10 @@ def run_case(case_data, saved_state=None, header_func=None):
         else:
             for ev_id in collected_evidence:
                 item = evidence[ev_id]
-                print(f"{ev_id} | {item['description']} ({item['location']} - {item['object']})")
+                tag = ""
+                if ev_id in verified_evidence:
+                    tag = f" [{verified_evidence[ev_id]}]"
+                print(f"{ev_id}{tag} | {item['description']} ({item['location']} - {item['object']})")
 
         print("\nDISCOVERED CONNECTIONS:")
         if not discovered_links:
@@ -129,7 +186,8 @@ def run_case(case_data, saved_state=None, header_func=None):
 
         print("\nSUSPECTS:")
         for key, person in suspects.items():
-            print(f"{person['name']} ({person['relation']}) | Trust: {person['trust']} | Suspicion: {person['suspicion']}")
+            mark = " [✓]" if key in interrogated else ""
+            print(f"{person['name']}{mark} ({person['relation']}) | Trust: {person['trust']} | Suspicion: {person['suspicion']}")
 
         print("\nINTERROGATION HISTORY:")
         if not interrogation_history:
@@ -147,8 +205,24 @@ def run_case(case_data, saved_state=None, header_func=None):
         while True:
             show_header()
             print("========== LOCATIONS ==========")
+            all_loc_ev = []
+            for loc in locations.values():
+                for obj in loc["objects"].values():
+                    if obj["evidence"]:
+                        all_loc_ev.append(obj["evidence"])
+            if all_loc_ev and all_in(all_loc_ev, collected_evidence):
+                print("\nAll evidence has already been collected. Please visit the Evidence Board.")
+                print("0. Return")
+                input("\n\nPress Enter to return : ")
+                break
             for key, loc in locations.items():
-                print(f"{key}. {loc['name']}")
+                loc_ev = []
+                for o in loc["objects"].values():
+                    if o["evidence"]:
+                        loc_ev.append(o["evidence"])
+                cleared = loc_ev and all_in(loc_ev, collected_evidence)
+                mark = " [✓]" if cleared else ""
+                print(f"{key}. {loc['name']}{mark}")
             print("0. Return")
             loc_choice = input("\n\nSelect location : ")
             if loc_choice == "0":
@@ -161,8 +235,17 @@ def run_case(case_data, saved_state=None, header_func=None):
             while True:
                 show_header()
                 print(f"========== {loc['name']} ==========")
+                loc_ev = []
+                for o in loc["objects"].values():
+                    if o["evidence"]:
+                        loc_ev.append(o["evidence"])
+                if loc_ev and all_in(loc_ev, collected_evidence):
+                    print("\nAll evidence here has already been collected. Please visit the Evidence Board.")
+                    print("0. Back to Locations")
+                    input("\n\nPress Enter to go back : ")
+                    break
                 for obj_key, obj in loc["objects"].items():
-                    mark = " [Inspected]" if obj["evidence"] in collected_evidence else ""
+                    mark = " [✓]" if obj["evidence"] in collected_evidence else ""
                     print(f"{obj_key}. {obj['name']}{mark}")
                 print("0. Back to Locations")
                 obj_choice = input("\n\nSelect object to inspect : ")
@@ -199,16 +282,19 @@ def run_case(case_data, saved_state=None, header_func=None):
         triggers = person.get("unlocks", {})
         if ev_choice in triggers:
             trigger = triggers[ev_choice]
-            reply, stat, pts = trigger[0], trigger[1], trigger[2]
-            req_ev = trigger[4] if len(trigger) >= 5 else None
+            t_len = my_len(trigger)
+            reply = trigger[0]
+            stat = trigger[1]
+            pts = trigger[2]
+            req_ev = trigger[4] if t_len >= 5 else None
             if req_ev and req_ev not in collected_evidence:
-                reply = trigger[5] if len(trigger) >= 6 else "That proves nothing about me."
+                reply = trigger[5] if t_len >= 6 else "That proves nothing about me."
                 print(f"\n{person['name']}: {reply}")
             else:
                 print(f"\n{person['name']}: {reply}")
                 if stat:
                     update_stat(suspect_id, stat, pts)
-                if len(trigger) >= 4 and trigger[3]:
+                if t_len >= 4 and trigger[3]:
                     collect_evidence(trigger[3])
         else:
             reply = "I don't see how that proves anything."
@@ -222,7 +308,8 @@ def run_case(case_data, saved_state=None, header_func=None):
             show_header()
             print("========== SUSPECTS ==========")
             for key, person in suspects.items():
-                print(f"{key}. {person['name']} - {person['relation']}")
+                mark = " [✓]" if key in interrogated else ""
+                print(f"{key}. {person['name']} - {person['relation']}{mark}")
             print("0. Return")
             s_choice = input("\n\nSelect suspect : ")
             if s_choice == "0":
@@ -262,7 +349,7 @@ def run_case(case_data, saved_state=None, header_func=None):
                     pause()
 
     def connect_evidence():
-        if len(collected_evidence) < 2:
+        if my_len(collected_evidence) < 2:
             print("\nCollect at least two pieces of evidence first.")
             pause()
             return
@@ -271,7 +358,7 @@ def run_case(case_data, saved_state=None, header_func=None):
         for ev_id in collected_evidence:
             print(f"{ev_id} - {evidence[ev_id]['description']}")
         raw = input("\n\nEnter evidence IDs separated by space (e.g. E01 E04) : ").upper().split()
-        if len(raw) < 2 or len(raw) != len(set(raw)):
+        if my_len(raw) < 2 or has_duplicates(raw):
             print("Enter at least two different evidence IDs.")
             pause()
             return
@@ -280,9 +367,8 @@ def run_case(case_data, saved_state=None, header_func=None):
                 print(f"{ev_id} is not collected.")
                 pause()
                 return
-        chosen = set(raw)
         for pair, text, target, pts in connections:
-            if chosen == set(pair):
+            if my_len(raw) == my_len(pair) and all_in(raw, pair):
                 if text not in discovered_links:
                     discovered_links.append(text)
                     print(f"\n[DEDUCTION UNLOCKED]\n{text}")
@@ -297,29 +383,62 @@ def run_case(case_data, saved_state=None, header_func=None):
         add_score(-5, "Incorrect clue connection")
         pause()
 
-    def give_hint():
+    def verify_evidence_menu():
         show_header()
-        print("========== HINT SYSTEM ==========")
-        print("Each new hint costs 5 points.")
-        for key in hints:
-            print(f"{key}. Hint {key}")
-        print("0. Return")
-        h_choice = input("\n\nSelect hint : ")
-        if h_choice == "0":
+        print("========== EVIDENCE VERIFICATION ==========")
+        if not collected_evidence:
+            print("\nCollect some evidence first before verifying.")
+            pause()
             return
-        if h_choice in hints:
-            print(f"\nHINT: {hints[h_choice]}")
-            if h_choice not in used_hints:
-                used_hints.append(h_choice)
-                add_score(-5, "Hint requested")
+        for ev_id in collected_evidence:
+            status = verified_evidence.get(ev_id, "UNVERIFIED")
+            print(f"{ev_id} [{status}] - {evidence[ev_id]['description']}")
+        print("0. Back")
+        ev_choice = input("\n\nEnter evidence ID to verify : ").upper().strip()
+        if ev_choice == "0":
+            return
+        if ev_choice not in collected_evidence:
+            print("Evidence not found in your collected list.")
+            pause()
+            return
+        verdict = verify_one_evidence(ev_choice)
+        verified_evidence[ev_choice] = verdict
+        if verdict == "RELIABLE":
+            print(f"\n[VERDICT: RELIABLE] {ev_choice} directly supports a deduction or final proof.")
         else:
-            print("Invalid choice.")
+            print(f"\n[VERDICT: MISLEADING] {ev_choice} does not connect to the core proof (possible red herring).")
         pause()
+
+    def give_hint():
+        while True:
+            show_header()
+            print("========== HINTS & VERIFICATION ==========")
+            print("Each new hint costs 5 points. Evidence verification is free.")
+            print("")
+            for key in hints:
+                mark = " [UNLOCKED]" if key in used_hints else ""
+                print(f"{key}. Hint {key}{mark}")
+            print("V. Verify Evidence (Reliable / Misleading)")
+            print("0. Return")
+            h_choice = input("\n\nSelect option : ").strip()
+            if h_choice == "0":
+                return
+            if h_choice.upper() == "V":
+                verify_evidence_menu()
+            elif h_choice in hints:
+                print(f"\nHINT: {hints[h_choice]}")
+                if h_choice not in used_hints:
+                    used_hints.append(h_choice)
+                    add_score(-5, "Hint requested")
+                pause()
+            else:
+                print("Invalid choice.")
+                pause()
 
     def final_accusation():
         nonlocal wrong_accusations
         min_ev = solution.get("min_evidence", 3)
-        if len(collected_evidence) < min_ev:
+        if my_len(collected_evidence) < min_ev:
             print(f"\nCollect at least {min_ev} pieces of evidence first.")
             pause()
             return [False, False]
@@ -363,7 +482,7 @@ def run_case(case_data, saved_state=None, header_func=None):
         print("\nCollected evidence:")
         for ev_id in collected_evidence:
             print(f"{ev_id} - {evidence[ev_id]['description']}")
-        selected = set(input("\n\nEnter supporting evidence IDs separated by space : ").upper().split())
+        selected = input("\n\nEnter supporting evidence IDs separated by space : ").upper().split()
 
         if not correct_target:
             print("\n[WRONG ACCUSATION]")
@@ -378,8 +497,11 @@ def run_case(case_data, saved_state=None, header_func=None):
                 if ev_id not in collected_evidence or ev_id not in selected:
                     valid = False
             if req_pool:
-                count = sum(1 for ev_id in req_pool if ev_id in collected_evidence and ev_id in selected)
-                if count < pool_min:
+                pool_count = 0
+                for ev_id in req_pool:
+                    if ev_id in collected_evidence and ev_id in selected:
+                        pool_count += 1
+                if pool_count < pool_min:
                     valid = False
             if valid:
                 print("\n================================\n        CASE SOLVED!\n================================")
@@ -413,7 +535,7 @@ def run_case(case_data, saved_state=None, header_func=None):
         print("3. Evidence Board")
         print("4. Connect Evidence")
         print("5. Final Accusation")
-        print("6. Request Hint")
+        print("6. Hints & Verify Evidence")
         print("0. Save and Exit Case")
         print(f"\nCurrent Score: {score} / 100")
         choice = input("\n\nChoose action : ")
@@ -429,7 +551,10 @@ def run_case(case_data, saved_state=None, header_func=None):
         elif choice == "5":
             finished, solved = final_accusation()
             if finished:
-                print(f"\n========== FINAL REPORT ==========\nFinal Score: {score} / 100\nRank: {get_rank()}\nWrong Accusations: {wrong_accusations}")
+                elapsed = get_elapsed_seconds()
+                mins = elapsed // 60
+                secs = elapsed % 60
+                print(f"\n========== FINAL REPORT ==========\nFinal Score: {score} / 100\nRank: {get_rank()}\nWrong Accusations: {wrong_accusations}\nTime Taken: {mins:02d}:{secs:02d}")
                 pause()
                 return [2, build_finish_data(solved)]
         elif choice == "6":

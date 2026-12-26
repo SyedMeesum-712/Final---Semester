@@ -3,7 +3,7 @@ import os
 import time
 import uuid
 import bcrypt
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 
 import the_stolen_answers
 import the_perfect_lie
@@ -15,10 +15,13 @@ import the_man_who_died_twice
 import the_vanishing_guest
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DIST_DIR = os.path.join(BASE_DIR, "dist")
+if not os.path.isdir(DIST_DIR):
+    DIST_DIR = os.path.join(BASE_DIR, "Final-Smester Web", "dist")
 PROFILES_PATH = os.path.join(BASE_DIR, "user_profiles.json")
 LOG_PATH = os.path.join(BASE_DIR, "log.txt")
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=DIST_DIR, static_url_path="")
 
 
 def write_log(tag, message):
@@ -314,7 +317,7 @@ def format_metrics(sess):
     }
 
 
-def make_response(sid, sess, scene_bg, badge, title, subtitle, text_lines, options, multi_select=None, status_line=""):
+def make_response(sid, sess, scene_bg, badge, title, subtitle, text_lines, options, multi_select=None, status_line="", nav_options=None):
     msg = sess.get("last_message", "")
     msg_type = sess.get("last_message_type", "info")
     sess["last_message"] = ""
@@ -330,6 +333,7 @@ def make_response(sid, sess, scene_bg, badge, title, subtitle, text_lines, optio
         "message": msg,
         "message_type": msg_type,
         "options": options,
+        "nav_options": nav_options or [],
         "multi_select": multi_select,
         "metrics": format_metrics(sess),
         "status_line": status_line or (sess.get("username") or "Guest"),
@@ -543,45 +547,87 @@ def render_screen(sid, sess):
             sid, sess, "crime-scene",
             f"ACTIVE CASE // {data['difficulty'].upper()}",
             data["title"].upper(),
-            f"Score: {sess['score']}/100  ·  Clues: {len(sess['collected_evidence'])}/{len(data['evidence'])}  ·  Attempts Left: {max(0, 3 - sess['wrong_accusations'])}",
-            ["Select your next action."],
+            "Select your next action.",
+            [],
             [
-                {"id": "goto_locations", "idx": "01", "label": "INVESTIGATE LOCATIONS", "icon": "search"},
-                {"id": "goto_suspects", "idx": "02", "label": "INTERROGATE SUSPECTS", "icon": "user"},
-                {"id": "goto_board", "idx": "03", "label": "EVIDENCE & DETECTIVE BOARD", "icon": "board"},
-                {"id": "goto_connect", "idx": "04", "label": "CONNECT EVIDENCE", "icon": "link"},
-                {"id": "goto_accusation", "idx": "05", "label": "FINAL ACCUSATION", "icon": "gavel"},
-                {"id": "goto_hints", "idx": "06", "label": "REQUEST HINT  (-5 PTS)", "icon": "help"},
-                {"id": "save_and_exit", "idx": "00", "label": "SAVE & EXIT CASE", "icon": "save"},
+                {"id": "goto_locations", "label": "INVESTIGATE LOCATIONS", "icon": "search"},
+                {"id": "goto_suspects", "label": "INTERROGATE SUSPECTS", "icon": "user"},
+                {"id": "goto_board", "label": "EVIDENCE BOARD", "icon": "board"},
+                {"id": "goto_connect", "label": "CONNECT EVIDENCE", "icon": "link"},
+                {"id": "goto_accusation", "label": "FINAL ACCUSATION", "icon": "gavel"},
+                {"id": "goto_hints", "label": "REQUEST HINT  (-5 PTS)", "icon": "help"},
+            ],
+            nav_options=[
+                {"id": "save_and_exit", "label": "SAVE & EXIT", "icon": "save"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
             ],
         )
 
     if scr == "locations_menu":
+        all_loc_ev = []
+        for loc in data["locations"].values():
+            for o in loc["objects"].values():
+                if o["evidence"]:
+                    all_loc_ev.append(o["evidence"])
+        nav = [
+            {"id": "goto_case_menu", "label": "BACK", "icon": "back"},
+            {"id": "goto_board", "label": "EVIDENCE BOARD", "icon": "board"},
+            {"id": "save_and_exit", "label": "SAVE & EXIT", "icon": "save"},
+            {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+        ]
+        if all_loc_ev and all(ev in sess["collected_evidence"] for ev in all_loc_ev):
+            return make_response(
+                sid, sess, "crime-scene",
+                "CRIME SCENE",
+                "LOCATIONS CLEARED",
+                "",
+                ["All evidence has already been collected. Please visit the Evidence Board."],
+                [],
+                nav_options=nav,
+            )
         options = []
         for key, loc in data["locations"].items():
             total_obj = len(loc["objects"])
             found_obj = sum(1 for o in loc["objects"].values() if o["evidence"] in sess["collected_evidence"])
+            loc_ev = [o["evidence"] for o in loc["objects"].values() if o["evidence"]]
+            cleared = bool(loc_ev) and all(ev in sess["collected_evidence"] for ev in loc_ev)
             options.append({
                 "id": "open_location",
                 "value": key,
-                "idx": f"{int(key):02d}",
                 "label": loc["name"].upper(),
-                "meta": f"{found_obj}/{total_obj} inspected",
-                "icon": "pin",
+                "meta": "✓ Cleared" if cleared else f"{found_obj}/{total_obj} inspected",
+                "icon": "check" if cleared else "pin",
             })
-        options.append({"id": "goto_case_menu", "idx": "00", "label": "BACK TO CASE MENU", "icon": "back"})
         return make_response(
             sid, sess, "crime-scene",
             "CRIME SCENE",
             "INVESTIGATE LOCATIONS",
-            "Choose a room to inspect its objects.",
-            ["Each evidence item can only be collected once. Re-inspecting shows the note without extra points."],
+            "Choose a room to inspect.",
+            [],
             options,
+            nav_options=nav,
         )
 
     if scr == "objects_menu":
         loc_key = sess["active_location"]
         loc = data["locations"][loc_key]
+        nav = [
+            {"id": "goto_locations", "label": "BACK", "icon": "back"},
+            {"id": "goto_board", "label": "EVIDENCE BOARD", "icon": "board"},
+            {"id": "save_and_exit", "label": "SAVE & EXIT", "icon": "save"},
+            {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+        ]
+        loc_ev = [o["evidence"] for o in loc["objects"].values() if o["evidence"]]
+        if loc_ev and all(ev in sess["collected_evidence"] for ev in loc_ev):
+            return make_response(
+                sid, sess, "crime-scene",
+                "LOCATION INSPECTION",
+                loc["name"].upper(),
+                "",
+                ["All evidence has already been collected. Please visit the Evidence Board."],
+                [],
+                nav_options=nav,
+            )
         options = []
         for ok, obj in loc["objects"].items():
             ev_id = obj["evidence"]
@@ -589,41 +635,44 @@ def render_screen(sid, sess):
             options.append({
                 "id": "inspect_object",
                 "value": ok,
-                "idx": f"{int(ok):02d}",
                 "label": obj["name"],
-                "meta": f"[{ev_id}] Collected" if (ev_id and inspected) else ("Inspect" if ev_id else "Examine"),
+                "meta": f"✓ [{ev_id}] Collected" if (ev_id and inspected) else ("Inspect" if ev_id else "Examine"),
                 "icon": "check" if inspected else "search",
             })
-        options.append({"id": "goto_locations", "idx": "00", "label": "BACK TO LOCATIONS", "icon": "back"})
         return make_response(
             sid, sess, "crime-scene",
             "LOCATION INSPECTION",
             loc["name"].upper(),
-            "Select an object to inspect closely.",
+            "Select an object to inspect.",
             [],
             options,
+            nav_options=nav,
         )
 
     if scr == "suspects_menu":
         options = []
         for key, s in data["suspects"].items():
             st = sess["suspect_stats"][key]
+            done = key in sess["interrogated"]
             options.append({
                 "id": "open_suspect",
                 "value": key,
-                "idx": f"{int(key):02d}",
                 "label": s["name"].upper(),
-                "meta": f"{s['relation']} · Trust {st['trust']} · Suspicion {st['suspicion']}",
-                "icon": "user",
+                "meta": f"{'✓ Questioned · ' if done else ''}{s['relation']} · Trust {st['trust']} · Susp {st['suspicion']}",
+                "icon": "check" if done else "user",
             })
-        options.append({"id": "goto_case_menu", "idx": "00", "label": "BACK TO CASE MENU", "icon": "back"})
         return make_response(
             sid, sess, "interrogation",
             "SUSPECT ROSTER",
             "INTERROGATE SUSPECTS",
-            "First interview with each suspect awards +5 points.",
+            "Select a suspect to question.",
             [],
             options,
+            nav_options=[
+                {"id": "goto_case_menu", "label": "BACK", "icon": "back"},
+                {"id": "save_and_exit", "label": "SAVE & EXIT", "icon": "save"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
         )
 
     if scr == "interrogate_menu":
@@ -646,10 +695,14 @@ def render_screen(sid, sess):
             f"Trust: {st['trust']}/100  ·  Suspicion: {st['suspicion']}/100",
             hist_lines,
             [
-                {"id": "ask_alibi", "idx": "01", "label": "ASK ABOUT ALIBI", "icon": "chat"},
-                {"id": "ask_statement", "idx": "02", "label": "ASK ABOUT STATEMENT", "icon": "chat"},
-                {"id": "goto_present", "idx": "03", "label": "PRESENT EVIDENCE", "icon": "file"},
-                {"id": "goto_suspects", "idx": "00", "label": "BACK TO SUSPECTS", "icon": "back"},
+                {"id": "ask_alibi", "label": "ASK ABOUT ALIBI", "icon": "chat"},
+                {"id": "ask_statement", "label": "ASK ABOUT STATEMENT", "icon": "chat"},
+                {"id": "goto_present", "label": "PRESENT EVIDENCE", "icon": "file"},
+            ],
+            nav_options=[
+                {"id": "goto_suspects", "label": "BACK", "icon": "back"},
+                {"id": "save_and_exit", "label": "SAVE & EXIT", "icon": "save"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
             ],
         )
 
@@ -1216,6 +1269,15 @@ def api_logs():
     except FileNotFoundError:
         lines = []
     return jsonify({"lines": lines})
+
+
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+def serve_frontend(path):
+    target = os.path.join(DIST_DIR, path)
+    if path and os.path.isfile(target):
+        return send_from_directory(DIST_DIR, path)
+    return send_from_directory(DIST_DIR, "index.html")
 
 
 if __name__ == "__main__":

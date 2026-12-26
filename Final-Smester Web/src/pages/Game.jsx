@@ -35,11 +35,13 @@ function OptionIcon({ name }) {
     case "pin":
       return <span className="noir-glyph">◆</span>;
     case "check":
-      return <span className="noir-glyph">✓</span>;
+      return <span className="noir-glyph check">✓</span>;
     case "chat":
       return <span className="noir-glyph">›</span>;
     case "back":
       return <span className="noir-glyph">←</span>;
+    case "home":
+      return <span className="noir-glyph">⌂</span>;
     default:
       return <span className="noir-glyph">◇</span>;
   }
@@ -49,9 +51,8 @@ export default function Game({ currentUser }) {
   const windowRef = useRef(null);
   const [sessionId, setSessionId] = useState(() => localStorage.getItem("tlw_session_id") || "");
   const [view, setView] = useState(null);
-  const [online, setOnline] = useState(null);
+  const [connectionLost, setConnectionLost] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -60,7 +61,6 @@ export default function Game({ currentUser }) {
   const sendAction = useCallback(
     async (action, value = null, sidOverride = null) => {
       setLoading(true);
-      setError("");
       try {
         const res = await fetch("/api/game/action", {
           method: "POST",
@@ -76,7 +76,7 @@ export default function Game({ currentUser }) {
           throw new Error("Request failed");
         }
         const data = await res.json();
-        setOnline(true);
+        setConnectionLost(false);
         setView(data);
         setSelectedIds([]);
         if (data.session_id) {
@@ -84,8 +84,7 @@ export default function Game({ currentUser }) {
           localStorage.setItem("tlw_session_id", data.session_id);
         }
       } catch {
-        setOnline(false);
-        setError("Unable to connect. Please try again.");
+        setConnectionLost(true);
       } finally {
         setLoading(false);
       }
@@ -99,12 +98,9 @@ export default function Game({ currentUser }) {
       try {
         const statusRes = await fetch("/api/status");
         if (!statusRes.ok) throw new Error("Offline");
-        if (active) setOnline(true);
+        if (active) setConnectionLost(false);
       } catch {
-        if (active) {
-          setOnline(false);
-          setError("Unable to connect. Please try again.");
-        }
+        if (active) setConnectionLost(true);
         return;
       }
       if (active) {
@@ -152,6 +148,8 @@ export default function Game({ currentUser }) {
   const sceneKey = view?.scene_bg || "menu";
   const bgUrl = SCENE_IMAGES[sceneKey] || SCENE_IMAGES.menu;
   const isMainMenu = !view || view.screen === "main_menu";
+  const navOptions = view?.nav_options || [];
+  const hasSplitNav = navOptions.length > 0;
 
   return (
     <section className="noir-shell">
@@ -165,23 +163,18 @@ export default function Game({ currentUser }) {
         <div className="noir-topbar">
           <div className="noir-topbar-left">
             <span className="noir-diamond">◇</span>
-            <span>CRIMINAL INVESTIGATION BUREAU</span>
+            <span className="noir-brand-txt">CRIMINAL INVESTIGATION BUREAU</span>
           </div>
 
           <div className="noir-topbar-right">
             {view?.metrics && (
-              <div className="noir-topbar-metrics" aria-label="Case Metrics">
-                <span>{view.metrics.case_title}</span>
-                <span>{view.metrics.score} PTS</span>
+              <div className="noir-topbar-metrics" aria-label="Case Stats">
+                <span className="noir-tm-case">{view.metrics.case_title}</span>
+                <span>{view.metrics.score}/100</span>
                 <span>{view.metrics.evidence}/{view.metrics.total_evidence} CLUES</span>
                 <span className="noir-crimson">{view.metrics.attempts} LEFT</span>
               </div>
             )}
-
-            <span className={online ? "noir-status online" : "noir-status offline"}>
-              <span className="noir-dot" />
-              {online === null ? "CONNECTING" : online ? "ONLINE" : "OFFLINE"}
-            </span>
 
             <button
               type="button"
@@ -195,29 +188,6 @@ export default function Game({ currentUser }) {
         </div>
 
         <div className="noir-stage">
-          {view?.metrics && (
-            <div className="noir-metrics">
-              <div className="noir-metric">
-                <span className="noir-m-label">CASE</span>
-                <span className="noir-m-val">{view.metrics.case_title}</span>
-              </div>
-              <div className="noir-metric">
-                <span className="noir-m-label">SCORE</span>
-                <span className="noir-m-val">{view.metrics.score} / 100</span>
-              </div>
-              <div className="noir-metric">
-                <span className="noir-m-label">CLUES</span>
-                <span className="noir-m-val">
-                  {view.metrics.evidence} / {view.metrics.total_evidence}
-                </span>
-              </div>
-              <div className="noir-metric">
-                <span className="noir-m-label">ATTEMPTS</span>
-                <span className="noir-m-val noir-crimson">{view.metrics.attempts}</span>
-              </div>
-            </div>
-          )}
-
           {isMainMenu ? (
             <header className="noir-hero">
               <div className="noir-hero-split">
@@ -250,19 +220,6 @@ export default function Game({ currentUser }) {
             </header>
           )}
 
-          {error && (
-            <div className="noir-alert error">
-              <span>{error}</span>
-              <button
-                type="button"
-                className="noir-retry"
-                onClick={() => sendAction("init")}
-              >
-                RETRY
-              </button>
-            </div>
-          )}
-
           {view?.message && (
             <div className={`noir-alert ${view.message_type || "info"}`}>
               {view.message.split("\n").map((line, i) => (
@@ -272,78 +229,116 @@ export default function Game({ currentUser }) {
           )}
 
           <div className="noir-scroll">
-            {view?.text && view.text.length > 0 && (
-              <div className="noir-readout" aria-live="polite">
-                {view.text.map((line, idx) => (
-                  <p key={idx} className={line === "" ? "noir-gap" : "noir-line"}>
-                    {line}
-                  </p>
-                ))}
-              </div>
-            )}
-
-            {view?.multi_select && (
-              <div className="noir-multi">
-                <div className="noir-multi-list">
-                  {view.multi_select.items.map((item) => {
-                    const checked = selectedIds.includes(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={checked ? "noir-check-row checked" : "noir-check-row"}
-                        onClick={() => toggleMulti(item.id)}
-                        disabled={loading}
-                      >
-                        <span className="noir-box">{checked ? "✓" : ""}</span>
-                        <span className="noir-check-text">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  type="button"
-                  className="noir-btn primary"
-                  disabled={loading || selectedIds.length < (view.multi_select.min || 1)}
-                  onClick={() => sendAction(view.multi_select.action, selectedIds)}
-                >
-                  <span className="noir-btn-left">
-                    <span className="noir-glyph">◈</span>
-                    <span>{view.multi_select.button_label}</span>
-                  </span>
-                  <span className="noir-btn-idx">{selectedIds.length} SEL</span>
-                </button>
-              </div>
-            )}
-
-            {view?.options && view.options.length > 0 && (
-              <nav className="noir-menu" aria-label="Game Menu">
-                {view.options.map((opt) => (
-                  <button
-                    key={`${opt.id}-${opt.value ?? opt.idx}`}
-                    type="button"
-                    className={opt.primary ? "noir-btn primary" : "noir-btn"}
-                    disabled={loading}
-                    onClick={() => sendAction(opt.id, opt.value ?? null)}
-                  >
-                    <span className="noir-btn-left">
+            <div className={hasSplitNav ? "noir-split" : "noir-single"}>
+              {hasSplitNav && (
+                <aside className="noir-nav-col" aria-label="Case Navigation">
+                  {navOptions.map((opt) => (
+                    <button
+                      key={`nav-${opt.id}`}
+                      type="button"
+                      className="noir-nav-btn"
+                      disabled={loading}
+                      onClick={() => sendAction(opt.id, opt.value ?? null)}
+                    >
                       <OptionIcon name={opt.icon} />
-                      <span className="noir-btn-label">
-                        <span>{opt.label}</span>
-                        {opt.meta && <small className="noir-btn-meta">{opt.meta}</small>}
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </aside>
+              )}
+
+              <div className="noir-main-col">
+                {view?.text && view.text.length > 0 && (
+                  <div className="noir-readout" aria-live="polite">
+                    {view.text.map((line, idx) => (
+                      <p key={idx} className={line === "" ? "noir-gap" : "noir-line"}>
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {view?.multi_select && (
+                  <div className="noir-multi">
+                    <div className="noir-multi-list">
+                      {view.multi_select.items.map((item) => {
+                        const checked = selectedIds.includes(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={checked ? "noir-check-row checked" : "noir-check-row"}
+                            onClick={() => toggleMulti(item.id)}
+                            disabled={loading}
+                          >
+                            <span className="noir-box">{checked ? "✓" : ""}</span>
+                            <span className="noir-check-text">{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      className="noir-btn primary"
+                      disabled={loading || selectedIds.length < (view.multi_select.min || 1)}
+                      onClick={() => sendAction(view.multi_select.action, selectedIds)}
+                    >
+                      <span className="noir-btn-left">
+                        <span className="noir-glyph">◈</span>
+                        <span>{view.multi_select.button_label}</span>
                       </span>
-                    </span>
-                    <span className="noir-btn-idx">{opt.idx}</span>
-                  </button>
-                ))}
-              </nav>
-            )}
+                      <span className="noir-btn-idx">{selectedIds.length} SEL</span>
+                    </button>
+                  </div>
+                )}
+
+                {view?.options && view.options.length > 0 && (
+                  <nav className="noir-menu" aria-label="Game Menu">
+                    {view.options.map((opt) => (
+                      <button
+                        key={`${opt.id}-${opt.value ?? opt.label}`}
+                        type="button"
+                        className={opt.primary ? "noir-btn primary" : "noir-btn"}
+                        disabled={loading}
+                        onClick={() => sendAction(opt.id, opt.value ?? null)}
+                      >
+                        <span className="noir-btn-left">
+                          <OptionIcon name={opt.icon} />
+                          <span className="noir-btn-label">
+                            <span>{opt.label}</span>
+                            {opt.meta && <small className="noir-btn-meta">{opt.meta}</small>}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </nav>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="noir-bottombar">
             <span>{currentUser ? currentUser.username : "Please login to use Save game feature."}</span>
           </div>
         </div>
+
+        {connectionLost && (
+          <div className="noir-modal-backdrop" role="dialog" aria-modal="true">
+            <div className="noir-modal">
+              <span className="noir-modal-tag">OFFLINE</span>
+              <h2>Connection lost to server</h2>
+              <p>Please check your connection and try again.</p>
+              <button
+                type="button"
+                className="noir-modal-retry"
+                disabled={loading}
+                onClick={() => sendAction("init", null, localStorage.getItem("tlw_session_id") || "")}
+              >
+                {loading ? "RETRYING..." : "RETRY"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
