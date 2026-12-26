@@ -14,7 +14,7 @@ export default function Home({ onNavigate }) {
             <div className="hero-primary">
               <div className="hero-meta">
                 <span className="stamp">Open Dossier</span>
-                <span className="file-code">Archive Series // 09 Cases</span>
+                <span className="file-code">Archive Series // 08 Cases</span>
               </div>
 
               <h1 className="hero-hook">
@@ -53,7 +53,7 @@ export default function Home({ onNavigate }) {
                 <span className="label">Case Ledger</span>
                 <div className="dossier-stat-row">
                   <span>Active Files</span>
-                  <span>09 Cases</span>
+                  <span>08 Cases</span>
                 </div>
                 <div className="dossier-stat-row">
                   <span>Featured File</span>

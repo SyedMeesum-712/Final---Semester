@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import Navbar from "./components/Navbar.jsx";
-import Footer from "./components/Footer.jsx";
 import AuthModal from "./components/AuthModal.jsx";
 import Home from "./pages/Home.jsx";
 import About from "./pages/About.jsx";
@@ -68,8 +67,6 @@ export default function App() {
         {page === "how-to-play" && <HowToPlay onNavigate={navigate} />}
         {page === "game" && <Game onNavigate={navigate} currentUser={currentUser} />}
       </main>
-
-      <Footer page={page} onNavigate={navigate} />
 
       {authOpen && (
         <AuthModal

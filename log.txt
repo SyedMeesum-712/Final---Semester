@@ -1,0 +1,141 @@
+[2026-12-26 12:32:24] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:33:13] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:33:13] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:33:13] [SESSION] Created new web game session 'e9f16cf4' for user=Guest
+[2026-12-26 12:33:13] [RECV] POST /api/game/action | sid=e9f16cf4 | user=Guest | action=init | value=None
+[2026-12-26 12:33:13] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:33:20] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:33:20] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:33:20] [SESSION] Created new web game session 'dc53ff3f' for user=Guest
+[2026-12-26 12:33:20] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:33:20] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:33:37] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_continue | value=None
+[2026-12-26 12:33:37] [SEND] screen=continue_menu | title='LOGIN REQUIRED' | options=1
+[2026-12-26 12:33:50] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_main | value=None
+[2026-12-26 12:33:50] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:33:54] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_difficulty | value=None
+[2026-12-26 12:33:54] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-26 12:37:22] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=pick_difficulty | value=Easy
+[2026-12-26 12:37:22] [SEND] screen=case_list_menu | title='EASY CASE FILES' | options=2
+[2026-12-26 12:37:26] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=start_case | value=The Stolen Answers
+[2026-12-26 12:37:26] [CASE] Started new case 'The Stolen Answers' for Guest
+[2026-12-26 12:37:26] [SEND] screen=case_intro | title='THE STOLEN ANSWERS' | options=2
+[2026-12-26 12:37:44] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_case_menu | value=None
+[2026-12-26 12:37:44] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:38:04] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:38:04] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:38:04] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:38:04] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:39:11] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:39:11] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:39:11] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:39:27] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:39:27] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:39:27] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:39:27] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:39:40] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:39:40] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:39:40] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:39:40] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:43:11] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:43:11] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:43:11] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:43:11] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:43:13] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:43:13] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:43:13] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:43:13] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:44:04] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:44:04] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:44:04] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:44:04] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:45:23] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_locations | value=None
+[2026-12-26 12:45:23] [SEND] screen=locations_menu | title='INVESTIGATE LOCATIONS' | options=5
+[2026-12-26 12:45:34] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_case_menu | value=None
+[2026-12-26 12:45:34] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=7
+[2026-12-26 12:45:42] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=save_and_exit | value=None
+[2026-12-26 12:45:42] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:45:58] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:45:58] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:45:58] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:45:58] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:50:22] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:50:22] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:50:22] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:50:22] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:50:23] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_difficulty | value=None
+[2026-12-26 12:50:23] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-26 12:51:04] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=pick_difficulty | value=Medium
+[2026-12-26 12:51:04] [SEND] screen=case_list_menu | title='MEDIUM CASE FILES' | options=5
+[2026-12-26 12:51:06] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=start_case | value=The Missing Bride
+[2026-12-26 12:51:06] [CASE] Started new case 'The Missing Bride' for Guest
+[2026-12-26 12:51:06] [SEND] screen=case_intro | title='THE MISSING BRIDE' | options=2
+[2026-12-26 12:53:13] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:53:14] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:53:39] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:53:39] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:53:39] [SESSION] Created new web game session 'dc53ff3f' for user=Guest
+[2026-12-26 12:53:39] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:53:39] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:53:49] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:53:49] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 12:53:49] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:53:49] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 12:53:51] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_difficulty | value=None
+[2026-12-26 12:53:51] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-26 12:53:55] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=pick_difficulty | value=Easy
+[2026-12-26 12:53:55] [SEND] screen=case_list_menu | title='EASY CASE FILES' | options=2
+[2026-12-26 12:53:58] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_difficulty | value=None
+[2026-12-26 12:53:58] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-26 12:54:00] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=pick_difficulty | value=Medium
+[2026-12-26 12:54:00] [SEND] screen=case_list_menu | title='MEDIUM CASE FILES' | options=5
+[2026-12-26 12:54:06] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_difficulty | value=None
+[2026-12-26 12:54:06] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-26 12:54:08] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=pick_difficulty | value=Medium
+[2026-12-26 12:54:08] [SEND] screen=case_list_menu | title='MEDIUM CASE FILES' | options=5
+[2026-12-26 12:54:10] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=start_case | value=The Last Phone Call
+[2026-12-26 12:54:10] [CASE] Started new case 'The Last Phone Call' for Guest
+[2026-12-26 12:54:10] [SEND] screen=case_intro | title='THE LAST PHONE CALL' | options=2
+[2026-12-26 12:55:48] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_case_menu | value=None
+[2026-12-26 12:55:48] [SEND] screen=case_menu | title='THE LAST PHONE CALL' | options=7
+[2026-12-26 12:55:49] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_accusation | value=None
+[2026-12-26 12:55:49] [SEND] screen=accusation_target | title='FINAL ACCUSATION' | options=1
+[2026-12-26 12:55:50] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_case_menu | value=None
+[2026-12-26 12:55:50] [SEND] screen=case_menu | title='THE LAST PHONE CALL' | options=7
+[2026-12-26 12:56:34] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:56:34] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:56:37] [SESSION] Created new web game session 'dc53ff3f' for user=Guest
+[2026-12-26 12:56:37] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_locations | value=None
+[2026-12-26 12:56:41] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:56:42] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:57:03] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:57:04] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 12:57:27] [SESSION] Created new web game session 'dc53ff3f' for user=Guest
+[2026-12-26 12:57:27] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 12:57:27] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 13:04:55] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 13:04:55] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-26 13:05:05] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 13:05:05] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-26 13:05:05] [SESSION] Created new web game session 'dc53ff3f' for user=Guest
+[2026-12-26 13:05:05] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=init | value=None
+[2026-12-26 13:05:05] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-26 13:07:30] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_difficulty | value=None
+[2026-12-26 13:07:30] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-26 13:07:41] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=pick_difficulty | value=Medium
+[2026-12-26 13:07:41] [SEND] screen=case_list_menu | title='MEDIUM CASE FILES' | options=5
+[2026-12-26 13:07:41] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=start_case | value=The Missing Bride
+[2026-12-26 13:07:41] [CASE] Started new case 'The Missing Bride' for Guest
+[2026-12-26 13:07:41] [SEND] screen=case_intro | title='THE MISSING BRIDE' | options=2
+[2026-12-26 13:07:52] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_case_menu | value=None
+[2026-12-26 13:07:52] [SEND] screen=case_menu | title='THE MISSING BRIDE' | options=7
+[2026-12-26 13:07:55] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_locations | value=None
+[2026-12-26 13:07:55] [SEND] screen=locations_menu | title='INVESTIGATE LOCATIONS' | options=8
+[2026-12-26 13:07:56] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=open_location | value=2
+[2026-12-26 13:07:56] [SEND] screen=objects_menu | title='L02 - HOTEL LOBBY' | options=2
+[2026-12-26 13:07:57] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_locations | value=None
+[2026-12-26 13:07:57] [SEND] screen=locations_menu | title='INVESTIGATE LOCATIONS' | options=8
+[2026-12-26 13:07:59] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=goto_case_menu | value=None
+[2026-12-26 13:07:59] [SEND] screen=case_menu | title='THE MISSING BRIDE' | options=7
+[2026-12-26 13:07:59] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=save_and_exit | value=None
+[2026-12-26 13:07:59] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5

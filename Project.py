@@ -146,6 +146,18 @@ def get_int_input(prompt):
     except ValueError:
         return None
 
+def sort_by_key_desc(items, key_name):
+    result = list(items)
+    for i in range(len(result)):
+        for j in range(i + 1, len(result)):
+            val_i = result[i].get(key_name, 0)
+            val_j = result[j].get(key_name, 0)
+            if val_j > val_i:
+                temp = result[i]
+                result[i] = result[j]
+                result[j] = temp
+    return result
+
 def launch_case(case_func, saved_state=None):
     player_data = load_json_file(current_user + ".json", {})
     result = case_func(saved_state, print_header)
@@ -561,7 +573,7 @@ Welcome {current_user} ! to THE LAST WITNESS.
                     if not completed:
                         print("\nNo completed cases yet.")
                     else:
-                        ranked = sorted(completed, key=lambda c: c.get("score", 0), reverse=True)
+                        ranked = sort_by_key_desc(completed, "score")
                         for idx, c in enumerate(ranked, start=1):
                             status = "Solved" if c.get("solved") else "Failed"
                             print(f"{idx}. {c.get('case_name', 'Unknown')} | Score: {c.get('score', 0)}/100 | {status} | {c.get('rank', 'N/A')}")
@@ -573,7 +585,7 @@ Welcome {current_user} ! to THE LAST WITNESS.
                     if not all_profiles:
                         print("\nNo players registered yet.")
                     else:
-                        ranked = sorted(all_profiles, key=lambda p: p.get("total_score", 0), reverse=True)
+                        ranked = sort_by_key_desc(all_profiles, "total_score")
                         for idx, p in enumerate(ranked, start=1):
                             print(f"{idx}. {p.get('username', 'Unknown'):<25} Total Score: {p.get('total_score', 0)}")
                     live_input("\n\nPress Enter to continue...")
@@ -604,7 +616,6 @@ Welcome {current_user} ! to THE LAST WITNESS.
         else:
             print("Invalid option selected. Please enter 1-6.")
             live_input("\n\nPress Enter to continue...")
-
 
     elapsed = time.perf_counter() - loop_start
     if elapsed < frame_time:

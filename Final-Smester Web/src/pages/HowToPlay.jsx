@@ -76,13 +76,7 @@ export default function HowToPlay({ onNavigate }) {
                 <span className="label">Investigation Protocol</span>
                 <h2 className="htp-section-title">Six-Step Procedure</h2>
               </div>
-              <span className="stamp stamp--brass">Sample - In Progress</span>
-            </div>
-
-            <div className="draft-notice">
-              <strong>FIELD MANUAL DRAFT:</strong> This guide reflects the current
-              mid-progress build of <em>Case 01: The Perfect Lie</em>. Exact rules
-              and final case mechanics will be updated once all cases are complete.
+              <span className="stamp stamp--brass">Investigation Guide</span>
             </div>
 
             <div className="steps-grid">

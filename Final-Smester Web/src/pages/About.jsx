@@ -48,54 +48,22 @@ export default function About({ onNavigate }) {
                 <span className="label">Section 01</span>
                 <h2 className="section-title">About the Game</h2>
               </div>
-              <span className="stamp stamp--brass">9 Planned Cases</span>
+              <span className="stamp stamp--brass">8 Cases</span>
             </div>
 
-            <div className="about-game-grid">
-              <div className="prose">
-                <p>
-                  <strong>The Last Witness</strong> is a story-driven detective
-                  investigation game built as a Programming Fundamentals final
-                  semester project. Players take the role of an investigator
-                  working through closed-room mysteries across nine cases.
-                </p>
-                <p>
-                  Instead of guessing blindly, you gather evidence from the crime
-                  scene, track every suspect's <strong>trust</strong> and
-                  <strong>suspicion</strong> during interrogations, confront them
-                  with contradictions, and link clues together on a live detective
-                  board.
-                </p>
-                <p>
-                  Originally drafted in Python with JSON storage and now brought
-                  to the web using Vite, React, and plain CSS, the game is
-                  designed so every case runs directly inside the Case Desk
-                  without leaving the browser.
-                </p>
-              </div>
-
-              <div className="feature-ledger" aria-label="Core Game Systems">
-                <div className="feature-ledger-row">
-                  <span className="feature-ledger-code">F1</span>
-                  <span className="feature-ledger-text">Crime scene inspection and evidence log</span>
-                </div>
-                <div className="feature-ledger-row">
-                  <span className="feature-ledger-code">F2</span>
-                  <span className="feature-ledger-text">Suspect interrogation with trust and suspicion</span>
-                </div>
-                <div className="feature-ledger-row">
-                  <span className="feature-ledger-code">F3</span>
-                  <span className="feature-ledger-text">Live evidence presentation and confessions</span>
-                </div>
-                <div className="feature-ledger-row">
-                  <span className="feature-ledger-code">F4</span>
-                  <span className="feature-ledger-text">Evidence pairing to uncover hidden links</span>
-                </div>
-                <div className="feature-ledger-row">
-                  <span className="feature-ledger-code">F5</span>
-                  <span className="feature-ledger-text">Detective board, hint penalties and ranking</span>
-                </div>
-              </div>
+            <div className="prose">
+              <p>
+                <strong>The Last Witness</strong> is a story-driven detective
+                investigation game. Players take the role of an investigator
+                working through closed-room mysteries across multiple cases.
+              </p>
+              <p>
+                Instead of guessing blindly, you gather evidence from the crime
+                scene, track every suspect's <strong>trust</strong> and
+                <strong> suspicion</strong> during interrogations, confront them
+                with contradictions, and link clues together on your detective
+                board.
+              </p>
             </div>
           </div>
         </div>

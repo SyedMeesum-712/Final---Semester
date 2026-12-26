@@ -1,113 +1,347 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "../styles/game.css";
 
-const ACTIONS = [
-  { id: "scene", idx: "01", label: "Investigate Crime Scene" },
-  { id: "interrogate", idx: "02", label: "Interrogate Suspects" },
-  { id: "board", idx: "03", label: "Detective Board" },
-  { id: "connect", idx: "04", label: "Connect Evidence" },
-  { id: "accusation", idx: "05", label: "Final Accusation" },
-  { id: "hint", idx: "06", label: "Request Hint" }
-];
+const SCENE_IMAGES = {
+  menu: "/scenes/menu-bg.jpg",
+  "crime-scene": "/scenes/crime-scene-bg.jpg",
+  interrogation: "/scenes/interrogation-bg.jpg"
+};
 
-const SUSPECTS = [
-  { num: "S-01", name: "Evelyn", role: "Business partner" },
-  { num: "S-02", name: "Marcus", role: "Employee" },
-  { num: "S-03", name: "Sophia", role: "Former partner" },
-  { num: "S-04", name: "Daniel Cross", role: "Financial advisor" },
-  { num: "S-05", name: "Nathan", role: "Younger brother" }
-];
+function OptionIcon({ name }) {
+  switch (name) {
+    case "play":
+      return <span className="noir-glyph">▷</span>;
+    case "refresh":
+      return <span className="noir-glyph">↻</span>;
+    case "star":
+      return <span className="noir-glyph">★</span>;
+    case "folder":
+    case "file":
+      return <span className="noir-glyph">▤</span>;
+    case "help":
+      return <span className="noir-glyph">?</span>;
+    case "search":
+      return <span className="noir-glyph">⌕</span>;
+    case "user":
+      return <span className="noir-glyph">◎</span>;
+    case "board":
+      return <span className="noir-glyph">▦</span>;
+    case "link":
+      return <span className="noir-glyph">◈</span>;
+    case "gavel":
+      return <span className="noir-glyph">!</span>;
+    case "save":
+      return <span className="noir-glyph">▣</span>;
+    case "pin":
+      return <span className="noir-glyph">◆</span>;
+    case "check":
+      return <span className="noir-glyph">✓</span>;
+    case "chat":
+      return <span className="noir-glyph">›</span>;
+    case "back":
+      return <span className="noir-glyph">←</span>;
+    default:
+      return <span className="noir-glyph">◇</span>;
+  }
+}
 
-export default function Game({ onNavigate, currentUser }) {
-  const [activeAction, setActiveAction] = useState("scene");
+export default function Game({ currentUser }) {
+  const windowRef = useRef(null);
+  const [sessionId, setSessionId] = useState(() => localStorage.getItem("tlw_session_id") || "");
+  const [view, setView] = useState(null);
+  const [online, setOnline] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
-  function go(e, target) {
-    e.preventDefault();
-    onNavigate(target);
+  const username = currentUser ? currentUser.username : null;
+
+  const sendAction = useCallback(
+    async (action, value = null, sidOverride = null) => {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await fetch("/api/game/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sidOverride ?? sessionId,
+            username,
+            action,
+            value
+          })
+        });
+        if (!res.ok) {
+          throw new Error("Request failed");
+        }
+        const data = await res.json();
+        setOnline(true);
+        setView(data);
+        setSelectedIds([]);
+        if (data.session_id) {
+          setSessionId(data.session_id);
+          localStorage.setItem("tlw_session_id", data.session_id);
+        }
+      } catch {
+        setOnline(false);
+        setError("Unable to connect. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [sessionId, username]
+  );
+
+  useEffect(() => {
+    let active = true;
+    async function boot() {
+      try {
+        const statusRes = await fetch("/api/status");
+        if (!statusRes.ok) throw new Error("Offline");
+        if (active) setOnline(true);
+      } catch {
+        if (active) {
+          setOnline(false);
+          setError("Unable to connect. Please try again.");
+        }
+        return;
+      }
+      if (active) {
+        sendAction("init", null, localStorage.getItem("tlw_session_id") || "");
+      }
+    }
+    boot();
+    return () => {
+      active = false;
+    };
+  }, [username]);
+
+  useEffect(() => {
+    function onFsChange() {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    }
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  async function toggleFullscreen() {
+    const el = windowRef.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        setIsFullscreen((prev) => !prev);
+      }
+    } catch {
+      setIsFullscreen((prev) => !prev);
+    }
   }
 
-  return (
-    <section className="case-desk">
-      <div className="container">
-        <div className="case-desk-inner">
-          <div className="case-topbar">
-            <div className="case-title-block">
-              <span className="label">
-                File No. LW-01 | {currentUser ? currentUser.username : "Guest Desk"}
-              </span>
-              <h1 className="case-heading">Case 01: The Perfect Lie</h1>
-            </div>
+  function toggleMulti(id) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
 
-            <div className="case-metrics">
-              <div className="metric-item">
-                <span className="label">Score</span>
-                <span className="metric-val" id="game-score">0 / 100</span>
-              </div>
-              <div className="metric-item">
-                <span className="label">Evidence</span>
-                <span className="metric-val" id="game-evidence-count">0 / 9</span>
-              </div>
-              <div className="metric-item">
-                <span className="label">Attempts Left</span>
-                <span className="metric-val" id="game-attempts">3</span>
-              </div>
-            </div>
+  const sceneKey = view?.scene_bg || "menu";
+  const bgUrl = SCENE_IMAGES[sceneKey] || SCENE_IMAGES.menu;
+  const isMainMenu = !view || view.screen === "main_menu";
+
+  return (
+    <section className="noir-shell">
+      <div
+        ref={windowRef}
+        className={isFullscreen ? "noir-window is-fullscreen" : "noir-window"}
+        style={{ backgroundImage: `url("${bgUrl}")` }}
+      >
+        <div className="noir-scrim" />
+
+        <div className="noir-topbar">
+          <div className="noir-topbar-left">
+            <span className="noir-diamond">◇</span>
+            <span>CRIMINAL INVESTIGATION BUREAU</span>
           </div>
 
-          <div className="case-layout">
-            <aside className="case-sidebar" aria-label="Investigation Actions">
-              <div className="sidebar-label">Investigation Menu</div>
-              <div className="action-list">
-                {ACTIONS.map((action) => (
-                  <button
-                    key={action.id}
-                    type="button"
-                    className={activeAction === action.id ? "action-btn active" : "action-btn"}
-                    onClick={() => setActiveAction(action.id)}
-                  >
-                    <span className="idx">{action.idx}</span> {action.label}
-                  </button>
-                ))}
+          <div className="noir-topbar-right">
+            {view?.metrics && (
+              <div className="noir-topbar-metrics" aria-label="Case Metrics">
+                <span>{view.metrics.case_title}</span>
+                <span>{view.metrics.score} PTS</span>
+                <span>{view.metrics.evidence}/{view.metrics.total_evidence} CLUES</span>
+                <span className="noir-crimson">{view.metrics.attempts} LEFT</span>
               </div>
-            </aside>
+            )}
 
-            <section className="case-stage" id="game-stage" aria-live="polite">
-              <div className="stage-brief">
-                <span className="stamp">Case Briefing</span>
-                <h2>A businessman has been found dead inside his private office.</h2>
-                <p>
-                  Five suspects. Multiple hidden motives. Someone is lying.
-                  Your mission is to uncover the truth before closing the file.
-                </p>
-                <p>
-                  This Case Desk is wired for the upcoming case engine. Once
-                  connected, selecting any command on the left will update this
-                  stage live with crime scene locations, suspect interrogations,
-                  your detective board, and final accusation.
-                </p>
+            <span className={online ? "noir-status online" : "noir-status offline"}>
+              <span className="noir-dot" />
+              {online === null ? "CONNECTING" : online ? "ONLINE" : "OFFLINE"}
+            </span>
 
-                <div className="suspect-strip" aria-label="Suspect Roster">
-                  {SUSPECTS.map((suspect) => (
-                    <div className="suspect-slot" key={suspect.num}>
-                      <div className="s-num">{suspect.num}</div>
-                      <div className="s-name">{suspect.name}</div>
-                      <div className="s-role">{suspect.role}</div>
-                    </div>
-                  ))}
+            <button
+              type="button"
+              className="noir-fs-btn"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            >
+              {isFullscreen ? "EXIT" : "⛶ FULL"}
+            </button>
+          </div>
+        </div>
+
+        <div className="noir-stage">
+          {view?.metrics && (
+            <div className="noir-metrics">
+              <div className="noir-metric">
+                <span className="noir-m-label">CASE</span>
+                <span className="noir-m-val">{view.metrics.case_title}</span>
+              </div>
+              <div className="noir-metric">
+                <span className="noir-m-label">SCORE</span>
+                <span className="noir-m-val">{view.metrics.score} / 100</span>
+              </div>
+              <div className="noir-metric">
+                <span className="noir-m-label">CLUES</span>
+                <span className="noir-m-val">
+                  {view.metrics.evidence} / {view.metrics.total_evidence}
+                </span>
+              </div>
+              <div className="noir-metric">
+                <span className="noir-m-label">ATTEMPTS</span>
+                <span className="noir-m-val noir-crimson">{view.metrics.attempts}</span>
+              </div>
+            </div>
+          )}
+
+          {isMainMenu ? (
+            <header className="noir-hero">
+              <div className="noir-hero-split">
+                <div className="noir-hero-left">
+                  <h1 className="noir-wordmark">
+                    <span className="noir-word-light">THE LAST</span>
+                    <span className="noir-word-red">WITNESS</span>
+                  </h1>
+                  <p className="noir-sub">THE TRUTH IS NEVER SILENT</p>
+                </div>
+
+                <div className="noir-hero-right">
+                  <p className="noir-eyebrow">A MYSTERY AWAITS YOU</p>
+                  <div className="noir-tagline">
+                    <span>Every room keeps a secret.</span>
+                    <span>Every suspect keeps a lie.</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="stage-footer-bar">
-                <span>STATUS: AWAITING CASE ENGINE ({activeAction.toUpperCase()})</span>
-                <a
-                  href="#how-to-play"
-                  className="btn btn-secondary"
-                  onClick={(e) => go(e, "how-to-play")}
-                >
-                  Read How to Play
-                </a>
+              <div className="noir-menu-divider">
+                <span>— MAIN MENU —</span>
               </div>
-            </section>
+            </header>
+          ) : (
+            <header className="noir-screen-head">
+              <p className="noir-eyebrow">{view.badge}</p>
+              <h1 className="noir-screen-title">{view.title}</h1>
+              {view.subtitle && <p className="noir-screen-sub">{view.subtitle}</p>}
+            </header>
+          )}
+
+          {error && (
+            <div className="noir-alert error">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="noir-retry"
+                onClick={() => sendAction("init")}
+              >
+                RETRY
+              </button>
+            </div>
+          )}
+
+          {view?.message && (
+            <div className={`noir-alert ${view.message_type || "info"}`}>
+              {view.message.split("\n").map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
+          )}
+
+          <div className="noir-scroll">
+            {view?.text && view.text.length > 0 && (
+              <div className="noir-readout" aria-live="polite">
+                {view.text.map((line, idx) => (
+                  <p key={idx} className={line === "" ? "noir-gap" : "noir-line"}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {view?.multi_select && (
+              <div className="noir-multi">
+                <div className="noir-multi-list">
+                  {view.multi_select.items.map((item) => {
+                    const checked = selectedIds.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={checked ? "noir-check-row checked" : "noir-check-row"}
+                        onClick={() => toggleMulti(item.id)}
+                        disabled={loading}
+                      >
+                        <span className="noir-box">{checked ? "✓" : ""}</span>
+                        <span className="noir-check-text">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="noir-btn primary"
+                  disabled={loading || selectedIds.length < (view.multi_select.min || 1)}
+                  onClick={() => sendAction(view.multi_select.action, selectedIds)}
+                >
+                  <span className="noir-btn-left">
+                    <span className="noir-glyph">◈</span>
+                    <span>{view.multi_select.button_label}</span>
+                  </span>
+                  <span className="noir-btn-idx">{selectedIds.length} SEL</span>
+                </button>
+              </div>
+            )}
+
+            {view?.options && view.options.length > 0 && (
+              <nav className="noir-menu" aria-label="Game Menu">
+                {view.options.map((opt) => (
+                  <button
+                    key={`${opt.id}-${opt.value ?? opt.idx}`}
+                    type="button"
+                    className={opt.primary ? "noir-btn primary" : "noir-btn"}
+                    disabled={loading}
+                    onClick={() => sendAction(opt.id, opt.value ?? null)}
+                  >
+                    <span className="noir-btn-left">
+                      <OptionIcon name={opt.icon} />
+                      <span className="noir-btn-label">
+                        <span>{opt.label}</span>
+                        {opt.meta && <small className="noir-btn-meta">{opt.meta}</small>}
+                      </span>
+                    </span>
+                    <span className="noir-btn-idx">{opt.idx}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
+          </div>
+
+          <div className="noir-bottombar">
+            <span>{currentUser ? currentUser.username : "Please login to use Save game feature."}</span>
           </div>
         </div>
       </div>

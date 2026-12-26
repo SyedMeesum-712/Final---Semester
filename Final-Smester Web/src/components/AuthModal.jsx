@@ -1,19 +1,6 @@
 import { useState } from "react";
 import "../styles/auth.css";
 
-function loadUsers() {
-  try {
-    const raw = localStorage.getItem("tlw_users");
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveUsers(users) {
-  localStorage.setItem("tlw_users", JSON.stringify(users));
-}
-
 function checkPasswordRules(password) {
   return {
     hasLower: /[a-z]/.test(password),
@@ -23,30 +10,15 @@ function checkPasswordRules(password) {
   };
 }
 
-function checkUsernameValid(username, users) {
-  if (!username.trim()) {
-    return { valid: false, message: "Username is required." };
-  }
-  for (const ch of username) {
-    if (ch !== "@" && ch !== "_" && !/[a-zA-Z0-9]/.test(ch)) {
-      return { valid: false, message: "Only letters, numbers, '@' and '_' are allowed." };
-    }
-  }
-  const exists = users.some((u) => u.username.toLowerCase() === username.toLowerCase());
-  if (exists) {
-    return { valid: false, message: "This username is already taken." };
-  }
-  return { valid: true, message: "" };
-}
-
 export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogout }) {
-  const [mode, setMode] = useState("signup");
+  const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const rules = checkPasswordRules(password);
   const passwordValid =
@@ -68,72 +40,70 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
     }
   }
 
-  function handleSignup(e) {
+  async function handleSignup(e) {
     e.preventDefault();
     setError("");
     setStatusMsg("");
-
-    const users = loadUsers();
-    const trimmedUser = username.trim();
-    const trimmedEmail = email.trim();
-
-    const userCheck = checkUsernameValid(trimmedUser, users);
-    if (!userCheck.valid) {
-      setError(userCheck.message);
-      return;
-    }
-
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setError("Please enter a valid email address.");
-      return;
-    }
 
     if (!passwordValid) {
       setError("Password must meet all four security rules below.");
       return;
     }
 
-    const newUser = {
-      username: trimmedUser,
-      email: trimmedEmail,
-      password: password,
-      totalScore: 0
-    };
-
-    users.push(newUser);
-    saveUsers(users);
-    onAuthSuccess({
-      username: newUser.username,
-      email: newUser.email,
-      totalScore: newUser.totalScore
-    });
-    setStatusMsg("Detective profile registered successfully.");
-    setPassword("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username.trim(),
+          email: email.trim(),
+          password
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Registration failed.");
+        return;
+      }
+      onAuthSuccess(data.user);
+      setStatusMsg("Account created.");
+      setPassword("");
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError("");
     setStatusMsg("");
 
-    const users = loadUsers();
-    const trimmedUser = username.trim();
-    const found = users.find(
-      (u) => u.username.toLowerCase() === trimmedUser.toLowerCase()
-    );
-
-    if (!found || found.password !== password) {
-      setError("Invalid username or password.");
-      return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username.trim(),
+          password
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Invalid username or password.");
+        return;
+      }
+      onAuthSuccess(data.user);
+      setStatusMsg("Access granted.");
+      setPassword("");
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setBusy(false);
     }
-
-    onAuthSuccess({
-      username: found.username,
-      email: found.email,
-      totalScore: found.totalScore || 0
-    });
-    setStatusMsg("Access granted.");
-    setPassword("");
   }
 
   if (currentUser) {
@@ -160,7 +130,7 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
               </div>
               <div className="profile-row">
                 <span className="profile-key">Email</span>
-                <span className="profile-val">{currentUser.email}</span>
+                <span className="profile-val">{currentUser.email || "—"}</span>
               </div>
               <div className="profile-row">
                 <span className="profile-key">Total Score</span>
@@ -170,7 +140,7 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
 
             <div className="auth-actions">
               <button type="button" className="btn btn-secondary auth-submit" onClick={onClose}>
-                Return to Dossier
+                Return to Desk
               </button>
               <button type="button" className="btn btn-primary auth-submit" onClick={onLogout}>
                 Log Out
@@ -187,7 +157,7 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
       <div className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-heading">
         <div className="auth-header">
           <div>
-            <span className="label">Detective Registry</span>
+            <span className="label">Account</span>
             <h2 id="auth-heading" className="auth-title">
               {mode === "signup" ? "Create Account" : "Sign In"}
             </h2>
@@ -200,17 +170,17 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
         <div className="auth-tabs">
           <button
             type="button"
-            className={mode === "signup" ? "auth-tab active" : "auth-tab"}
-            onClick={() => switchMode("signup")}
-          >
-            Sign Up
-          </button>
-          <button
-            type="button"
             className={mode === "login" ? "auth-tab active" : "auth-tab"}
             onClick={() => switchMode("login")}
           >
             Login
+          </button>
+          <button
+            type="button"
+            className={mode === "signup" ? "auth-tab active" : "auth-tab"}
+            onClick={() => switchMode("signup")}
+          >
+            Sign Up
           </button>
         </div>
 
@@ -225,8 +195,9 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. detective_01"
+              placeholder="e.g. SyedMeesumAbbas"
               autoComplete="username"
+              disabled={busy}
             />
             {mode === "signup" && (
               <span className="auth-hint">Unique. Letters, numbers, @ and _ only.</span>
@@ -243,6 +214,7 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
                 autoComplete="email"
+                disabled={busy}
               />
             </div>
           )}
@@ -265,6 +237,7 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password"
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              disabled={busy}
             />
           </div>
 
@@ -285,13 +258,13 @@ export default function AuthModal({ currentUser, onClose, onAuthSuccess, onLogou
             </div>
           )}
 
-          <button type="submit" className="btn btn-primary auth-submit">
-            {mode === "signup" ? "Register Detective" : "Enter Case Desk"}
+          <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
+            {busy
+              ? "Please wait..."
+              : mode === "signup"
+              ? "Register Detective"
+              : "Enter Case Desk"}
           </button>
-
-          <p className="auth-note">
-            Demo accounts are saved locally in your browser (localStorage).
-          </p>
         </form>
       </div>
     </div>
