@@ -10,5 +10,12 @@
         "email": "imanzahra5656@gmail.com",
         "password_hashed": "$2b$12$JTLbVL583dIJxs1/rsZKV.0dGtacmIVpv6alSx9haizJf91pFcEfK",
         "total_score": 0
+    },
+    {
+        "username": "Admin",
+        "email": "admin@thelastwitness.com",
+        "password_hashed": "$2b$12$Q3.Dta2QYQ6l1F4QPGTvZeZQLqWHl8rdY55sBhn4CCgowY4yayMPe",
+        "total_score": 0,
+        "role": "admin"
     }
 ]

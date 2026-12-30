@@ -139,3 +139,70 @@
 [2026-12-26 13:07:59] [SEND] screen=case_menu | title='THE MISSING BRIDE' | options=7
 [2026-12-26 13:07:59] [RECV] POST /api/game/action | sid=dc53ff3f | user=Guest | action=save_and_exit | value=None
 [2026-12-26 13:07:59] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-30 09:30:41] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-30 09:30:41] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-30 09:30:59] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-30 09:30:59] [SESSION] Created new web game session '8bfba472' for user=Guest
+[2026-12-30 09:30:59] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=init | value=None
+[2026-12-30 09:30:59] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=5
+[2026-12-30 10:01:37] [AUTH] LOGIN failed user='Admin' from 127.0.0.1
+[2026-12-30 10:01:52] [AUTH] LOGIN failed user='Admin' from 127.0.0.1
+[2026-12-30 10:13:20] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)
+[2026-12-30 10:14:04] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-30 10:14:04] [SESSION] Created new web game session '8bfba472' for user=Guest
+[2026-12-30 10:14:04] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=init | value=None
+[2026-12-30 10:14:04] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=6
+[2026-12-30 10:14:06] [CONNECT] GET /api/status from 127.0.0.1 -> ONLINE (8 cases)
+[2026-12-30 10:14:06] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=init | value=None
+[2026-12-30 10:14:06] [SEND] screen=main_menu | title='THE LAST WITNESS' | options=6
+[2026-12-30 10:14:28] [AUTH] REGISTER rejected user='syedmeesum712@gmail.com' -> Only letters, numbers, '@' and '_' are allowed.
+[2026-12-30 10:14:32] [AUTH] REGISTER rejected user='syedmeesum712@gmail.com' -> Only letters, numbers, '@' and '_' are allowed.
+[2026-12-30 10:14:33] [AUTH] REGISTER rejected user='syedmeesum712@gmail.com' -> Only letters, numbers, '@' and '_' are allowed.
+[2026-12-30 10:14:45] [AUTH] LOGIN failed user='syedmeesum712@gmail.com' from 127.0.0.1
+[2026-12-30 10:14:49] [AUTH] LOGIN failed user='syedmeesum712@gmail.com' from 127.0.0.1
+[2026-12-30 10:15:46] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_difficulty | value=None
+[2026-12-30 10:15:46] [SEND] screen=difficulty_menu | title='CHOOSE DIFFICULTY' | options=4
+[2026-12-30 10:15:50] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=pick_difficulty | value=Easy
+[2026-12-30 10:15:50] [SEND] screen=case_list_menu | title='EASY CASE FILES' | options=2
+[2026-12-30 10:15:51] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=start_case | value=The Stolen Answers
+[2026-12-30 10:15:51] [CASE] Started new case 'The Stolen Answers' for Guest
+[2026-12-30 10:15:51] [SEND] screen=case_intro | title='THE STOLEN ANSWERS' | options=2
+[2026-12-30 10:15:55] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_case_menu | value=None
+[2026-12-30 10:15:55] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=6
+[2026-12-30 10:15:59] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_locations | value=None
+[2026-12-30 10:15:59] [SEND] screen=locations_menu | title='INVESTIGATE LOCATIONS' | options=4
+[2026-12-30 10:16:06] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=open_location | value=2
+[2026-12-30 10:16:06] [SEND] screen=objects_menu | title='L02 - COMPUTER LABORATORY' | options=1
+[2026-12-30 10:16:08] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=inspect_object | value=1
+[2026-12-30 10:16:08] [CLUE] Guest collected E03 in 'The Stolen Answers'
+[2026-12-30 10:16:08] [SEND] screen=objects_menu | title='L02 - COMPUTER LABORATORY' | options=0
+[2026-12-30 10:16:15] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_board | value=None
+[2026-12-30 10:16:15] [SEND] screen=board_menu | title='EVIDENCE BOARD' | options=1
+[2026-12-30 10:16:18] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_case_menu | value=None
+[2026-12-30 10:16:18] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=6
+[2026-12-30 10:16:19] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_locations | value=None
+[2026-12-30 10:16:19] [SEND] screen=locations_menu | title='INVESTIGATE LOCATIONS' | options=4
+[2026-12-30 10:16:20] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=open_location | value=3
+[2026-12-30 10:16:20] [SEND] screen=objects_menu | title='L03 - PRINTING ROOM' | options=1
+[2026-12-30 10:16:21] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=inspect_object | value=1
+[2026-12-30 10:16:21] [CLUE] Guest collected E04 in 'The Stolen Answers'
+[2026-12-30 10:16:21] [SEND] screen=objects_menu | title='L03 - PRINTING ROOM' | options=0
+[2026-12-30 10:16:23] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_locations | value=None
+[2026-12-30 10:16:23] [SEND] screen=locations_menu | title='INVESTIGATE LOCATIONS' | options=4
+[2026-12-30 10:16:25] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_board | value=None
+[2026-12-30 10:16:25] [SEND] screen=board_menu | title='EVIDENCE BOARD' | options=1
+[2026-12-30 10:16:27] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_case_menu | value=None
+[2026-12-30 10:16:27] [SEND] screen=case_menu | title='THE STOLEN ANSWERS' | options=6
+[2026-12-30 10:16:29] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_suspects | value=None
+[2026-12-30 10:16:29] [SEND] screen=suspects_menu | title='INTERROGATE SUSPECTS' | options=4
+[2026-12-30 10:16:32] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=open_suspect | value=1
+[2026-12-30 10:16:32] [SEND] screen=interrogate_menu | title='HIGH-ACHIEVING STUDENT' | options=3
+[2026-12-30 10:16:43] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=ask_alibi | value=None
+[2026-12-30 10:16:43] [SEND] screen=interrogate_menu | title='HIGH-ACHIEVING STUDENT' | options=3
+[2026-12-30 10:16:45] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=goto_suspects | value=None
+[2026-12-30 10:16:45] [SEND] screen=suspects_menu | title='INTERROGATE SUSPECTS' | options=4
+[2026-12-30 10:17:23] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=open_suspect | value=2
+[2026-12-30 10:17:23] [SEND] screen=interrogate_menu | title='PREVIOUSLY FAILED STUDENT' | options=3
+[2026-12-30 10:17:30] [RECV] POST /api/game/action | sid=8bfba472 | user=Guest | action=ask_alibi | value=None
+[2026-12-30 10:17:30] [SEND] screen=interrogate_menu | title='PREVIOUSLY FAILED STUDENT' | options=3
+[2026-12-30 10:18:06] [SERVER] Flask bridge started on http://127.0.0.1:5000 (8 cases loaded from Python modules)

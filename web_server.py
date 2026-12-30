@@ -21,6 +21,22 @@ if not os.path.isdir(DIST_DIR):
 PROFILES_PATH = os.path.join(BASE_DIR, "user_profiles.json")
 LOG_PATH = os.path.join(BASE_DIR, "log.txt")
 
+ADMIN_USERNAME = "Admin"
+ADMIN_EMAIL = "admin@thelastwitness.com"
+ADMIN_PASSWORD_PLAIN = "Admin@1234"
+
+ACHIEVEMENTS = [
+    ("First Case Closed", "Complete 1 case."),
+    ("Veteran Detective", "Complete 5 cases."),
+    ("Case Closer", "Solve any case correctly."),
+    ("Speed Investigator", "Solve a case in 5 minutes or less."),
+    ("Evidence Master", "Collect all evidence in a case."),
+    ("Mastermind", "Discover all clue connections in a case."),
+    ("Zero Hints", "Solve a case without using any hints."),
+    ("Flawless Accusation", "Solve a case with 0 wrong accusations."),
+    ("Master Detective", "Score 90 or higher in a case."),
+]
+
 app = Flask(__name__, static_folder=DIST_DIR, static_url_path="")
 
 
@@ -111,6 +127,8 @@ for diff, mod, fn in CASE_MODULES:
 def check_username_valid(username, profiles):
     if not username:
         return [False, "Username is required."]
+    if username.lower() == ADMIN_USERNAME.lower():
+        return [False, "This username is reserved."]
     for ch in username:
         if ch not in ("@", "_") and not ch.isalnum():
             return [False, "Only letters, numbers, '@' and '_' are allowed."]
@@ -118,6 +136,79 @@ def check_username_valid(username, profiles):
         if p.get("username", "").lower() == username.lower():
             return [False, "This username is already taken."]
     return [True, "valid"]
+
+
+def ensure_admin_account():
+    profiles = load_json_file(PROFILES_PATH, [])
+    if not isinstance(profiles, list):
+        profiles = []
+    found = False
+    for p in profiles:
+        if p.get("username") == ADMIN_USERNAME:
+            p["email"] = ADMIN_EMAIL
+            p["role"] = "admin"
+            stored = p.get("password_hashed", "")
+            try:
+                ok = bool(stored) and bcrypt.checkpw(ADMIN_PASSWORD_PLAIN.encode("utf-8"), stored.encode("utf-8"))
+            except ValueError:
+                ok = False
+            if not ok:
+                p["password_hashed"] = bcrypt.hashpw(ADMIN_PASSWORD_PLAIN.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            found = True
+    if not found:
+        profiles.append({
+            "username": ADMIN_USERNAME,
+            "email": ADMIN_EMAIL,
+            "password_hashed": bcrypt.hashpw(ADMIN_PASSWORD_PLAIN.encode("utf-8"), bcrypt.gensalt()).decode("utf-8"),
+            "total_score": 0,
+            "role": "admin",
+        })
+    save_json_file(PROFILES_PATH, profiles)
+
+
+def award_achievements(player_data, finish_data):
+    if "achievements" not in player_data or not isinstance(player_data["achievements"], list):
+        player_data["achievements"] = []
+    unlocked = player_data["achievements"]
+    newly = []
+
+    def unlock(title):
+        if title not in unlocked:
+            unlocked.append(title)
+            newly.append(title)
+
+    completed = player_data.get("completed_cases", [])
+    if len(completed) >= 1:
+        unlock("First Case Closed")
+    if len(completed) >= 5:
+        unlock("Veteran Detective")
+    if finish_data.get("solved"):
+        unlock("Case Closer")
+        if finish_data.get("elapsed_seconds", 9999) <= 300:
+            unlock("Speed Investigator")
+        if finish_data.get("hints_used_count", 1) == 0:
+            unlock("Zero Hints")
+        if finish_data.get("wrong_accusations", 1) == 0:
+            unlock("Flawless Accusation")
+    total_ev = finish_data.get("total_evidence_count", 0)
+    if total_ev > 0 and len(finish_data.get("collected_evidence", [])) >= total_ev:
+        unlock("Evidence Master")
+    total_conn = finish_data.get("total_connections_count", 0)
+    if total_conn > 0 and len(finish_data.get("discovered_links", [])) >= total_conn:
+        unlock("Mastermind")
+    if finish_data.get("score", 0) >= 90:
+        unlock("Master Detective")
+    return newly
+
+
+def verify_one_evidence(case_data, ev_id):
+    sol = case_data["solution"]
+    if ev_id in sol.get("required_all", []) or ev_id in sol.get("required_pool", []):
+        return "RELIABLE"
+    for pair, text, target, pts in case_data["connections"]:
+        if ev_id in pair:
+            return "RELIABLE"
+    return "MISLEADING"
 
 
 def check_password_rules(password):
@@ -154,6 +245,9 @@ def new_session(username=None):
         "discovered_links": [],
         "used_hints": [],
         "interrogation_history": {},
+        "verified_evidence": {},
+        "elapsed_seconds": 0,
+        "case_start_time": None,
         "suspect_stats": {},
         "active_location": None,
         "active_suspect": None,
@@ -198,6 +292,8 @@ def load_case_into_session(sess, title, saved_state=None):
         sess["discovered_links"] = list(saved_state.get("discovered_links", []))
         sess["used_hints"] = list(saved_state.get("used_hints", []))
         sess["interrogation_history"] = dict(saved_state.get("interrogation_history", {}))
+        sess["verified_evidence"] = dict(saved_state.get("verified_evidence", {}))
+        sess["elapsed_seconds"] = saved_state.get("elapsed_seconds", 0)
         saved_stats = saved_state.get("suspect_stats", {})
         for key in suspect_stats:
             if key in saved_stats:
@@ -211,8 +307,19 @@ def load_case_into_session(sess, title, saved_state=None):
         sess["discovered_links"] = []
         sess["used_hints"] = []
         sess["interrogation_history"] = {}
+        sess["verified_evidence"] = {}
+        sess["elapsed_seconds"] = 0
 
+    sess["case_start_time"] = time.time()
     sess["suspect_stats"] = suspect_stats
+
+
+def get_elapsed_seconds(sess):
+    base = sess.get("elapsed_seconds", 0)
+    start = sess.get("case_start_time")
+    if start is None:
+        return int(base)
+    return int(base + (time.time() - start))
 
 
 def add_score(sess, points, reason):
@@ -257,6 +364,8 @@ def save_unfinished_game(sess):
         "discovered_links": sess["discovered_links"],
         "used_hints": sess["used_hints"],
         "interrogation_history": sess["interrogation_history"],
+        "verified_evidence": sess.get("verified_evidence", {}),
+        "elapsed_seconds": get_elapsed_seconds(sess),
         "suspect_stats": sess["suspect_stats"],
     }
     ok = save_json_file(user_path, player_data)
@@ -268,6 +377,7 @@ def save_unfinished_game(sess):
 def save_finished_game(sess, solved):
     username = sess.get("username")
     title = sess["case_title"]
+    data = sess["case_data"]
     finish_data = {
         "case_name": title,
         "solved": solved,
@@ -276,13 +386,18 @@ def save_finished_game(sess, solved):
         "wrong_accusations": sess["wrong_accusations"],
         "collected_evidence": list(sess["collected_evidence"]),
         "discovered_links": list(sess["discovered_links"]),
+        "elapsed_seconds": get_elapsed_seconds(sess),
+        "total_evidence_count": len(data["evidence"]),
+        "total_connections_count": len(data["connections"]),
+        "hints_used_count": len(sess["used_hints"]),
+        "verified_evidence_count": len(sess.get("verified_evidence", {})),
     }
     if not username:
         write_log("FINISH", f"Guest finished '{title}' | solved={solved} | score={sess['score']}")
-        return finish_data
+        return finish_data, []
 
     user_path = get_user_file(username)
-    player_data = load_json_file(user_path, {"unfinished_games": {}, "completed_cases": [], "total_score": 0})
+    player_data = load_json_file(user_path, {"unfinished_games": {}, "completed_cases": [], "total_score": 0, "achievements": []})
     if "completed_cases" not in player_data or not isinstance(player_data["completed_cases"], list):
         player_data["completed_cases"] = []
     player_data["completed_cases"].append(finish_data)
@@ -290,6 +405,7 @@ def save_finished_game(sess, solved):
     unfinished = player_data.get("unfinished_games", {})
     if isinstance(unfinished, dict) and title in unfinished:
         del unfinished[title]
+    newly_unlocked = award_achievements(player_data, finish_data)
     save_json_file(user_path, player_data)
 
     profiles = load_json_file(PROFILES_PATH, [])
@@ -300,7 +416,7 @@ def save_finished_game(sess, solved):
         save_json_file(PROFILES_PATH, profiles)
 
     write_log("FINISH", f"Saved completed case '{title}' for {username} | solved={solved} | score={sess['score']} | rank={finish_data['rank']}")
-    return finish_data
+    return finish_data, newly_unlocked
 
 
 def format_metrics(sess):
@@ -345,6 +461,20 @@ def render_screen(sid, sess):
     username = sess.get("username")
 
     if scr == "main_menu":
+        if username == ADMIN_USERNAME:
+            return make_response(
+                sid, sess, "menu",
+                "ADMINISTRATOR MODE",
+                "THE LAST WITNESS",
+                "System administration panel.",
+                [],
+                [
+                    {"id": "goto_admin_panel", "label": "ADMIN PANEL", "icon": "board", "primary": True},
+                    {"id": "goto_profile", "label": "PROFILE", "icon": "user"},
+                    {"id": "goto_leaderboards", "label": "LEADERBOARDS", "icon": "star"},
+                ],
+                status_line=ADMIN_USERNAME,
+            )
         return make_response(
             sid, sess, "menu",
             "A MYSTERY AWAITS YOU",
@@ -352,13 +482,154 @@ def render_screen(sid, sess):
             "Every room keeps a secret. Every suspect keeps a lie.",
             [],
             [
-                {"id": "goto_difficulty", "idx": "01", "label": "PLAY GAME", "icon": "play", "primary": True},
-                {"id": "goto_continue", "idx": "02", "label": "CONTINUE GAME", "icon": "refresh"},
-                {"id": "goto_leaderboards", "idx": "03", "label": "LEADERBOARDS", "icon": "star"},
-                {"id": "goto_archives", "idx": "04", "label": "CASE ARCHIVES", "icon": "folder"},
-                {"id": "goto_help", "idx": "05", "label": "HELP & RULES", "icon": "help"},
+                {"id": "goto_difficulty", "label": "PLAY GAME", "icon": "play", "primary": True},
+                {"id": "goto_continue", "label": "CONTINUE GAME", "icon": "refresh"},
+                {"id": "goto_leaderboards", "label": "LEADERBOARDS", "icon": "star"},
+                {"id": "goto_archives", "label": "CASE ARCHIVES", "icon": "folder"},
+                {"id": "goto_profile", "label": "PROFILE & ACHIEVEMENTS", "icon": "user"},
+                {"id": "goto_help", "label": "HELP & RULES", "icon": "help"},
             ],
             status_line=username or "Guest",
+        )
+
+    if scr == "admin_panel":
+        if username != ADMIN_USERNAME:
+            sess["screen"] = "main_menu"
+            return render_screen(sid, sess)
+        return make_response(
+            sid, sess, "menu",
+            "RESTRICTED ACCESS",
+            "ADMIN PANEL",
+            "Account directory and system overview.",
+            [],
+            [
+                {"id": "goto_admin_accounts", "label": "VIEW ALL ACCOUNTS (WITH HASHES)", "icon": "user", "primary": True},
+                {"id": "goto_admin_stats", "label": "SYSTEM STATISTICS", "icon": "board"},
+            ],
+            nav_options=[
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
+        )
+
+    if scr == "admin_accounts":
+        if username != ADMIN_USERNAME:
+            sess["screen"] = "main_menu"
+            return render_screen(sid, sess)
+        profiles = load_json_file(PROFILES_PATH, [])
+        lines = []
+        idx = 1
+        for p in profiles if isinstance(profiles, list) else []:
+            role = p.get("role", "player").upper()
+            lines.append(f"{idx}. {p.get('username', '')} [{role}] — Score: {p.get('total_score', 0)}")
+            lines.append(f"   Email: {p.get('email', '')}")
+            lines.append(f"   Hash : {p.get('password_hashed', '')}")
+            lines.append("")
+            idx += 1
+        return make_response(
+            sid, sess, "menu",
+            "ADMIN PANEL",
+            "ALL ACCOUNTS",
+            f"Total accounts: {idx - 1}",
+            lines,
+            [],
+            nav_options=[
+                {"id": "goto_admin_panel", "label": "BACK", "icon": "back"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
+        )
+
+    if scr == "admin_stats":
+        if username != ADMIN_USERNAME:
+            sess["screen"] = "main_menu"
+            return render_screen(sid, sess)
+        profiles = load_json_file(PROFILES_PATH, [])
+        total_accounts = len(profiles) if isinstance(profiles, list) else 0
+        total_players = 0
+        total_completed = 0
+        total_solved = 0
+        total_unfinished = 0
+        top_name = "None"
+        top_score = -1
+        for p in profiles if isinstance(profiles, list) else []:
+            uname = p.get("username", "")
+            if uname == ADMIN_USERNAME:
+                continue
+            total_players += 1
+            sc = p.get("total_score", 0)
+            if sc > top_score:
+                top_score = sc
+                top_name = uname
+            pdata = load_json_file(get_user_file(uname), {})
+            comp = pdata.get("completed_cases", [])
+            if isinstance(comp, list):
+                total_completed += len(comp)
+                total_solved += sum(1 for c in comp if c.get("solved"))
+            unf = pdata.get("unfinished_games", {})
+            if isinstance(unf, dict):
+                total_unfinished += len(unf)
+        lines = [
+            f"Total Accounts       : {total_accounts}",
+            f"Total Players        : {total_players}",
+            f"Total Cases Finished : {total_completed}",
+            f"Total Cases Solved   : {total_solved}",
+            f"Active Saved Games   : {total_unfinished}",
+        ]
+        if top_score >= 0:
+            lines.append(f"Top Detective        : {top_name} ({top_score} pts)")
+        return make_response(
+            sid, sess, "menu",
+            "ADMIN PANEL",
+            "SYSTEM STATISTICS",
+            "Overall activity across all profiles.",
+            lines,
+            [],
+            nav_options=[
+                {"id": "goto_admin_panel", "label": "BACK", "icon": "back"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
+        )
+
+    if scr == "profile_menu":
+        if not username:
+            return make_response(
+                sid, sess, "menu",
+                "DETECTIVE PROFILE",
+                "LOGIN REQUIRED",
+                "Sign in to view your profile and achievements.",
+                ["Please login to use Save game feature."],
+                [{"id": "goto_main", "label": "MAIN MENU", "icon": "back"}],
+            )
+        profiles = load_json_file(PROFILES_PATH, [])
+        prof = next((p for p in profiles if p.get("username") == username), None) if isinstance(profiles, list) else None
+        pdata = load_json_file(get_user_file(username), {})
+        completed = pdata.get("completed_cases", []) if isinstance(pdata.get("completed_cases"), list) else []
+        unfinished = pdata.get("unfinished_games", {}) if isinstance(pdata.get("unfinished_games"), dict) else {}
+        unlocked = pdata.get("achievements", []) if isinstance(pdata.get("achievements"), list) else []
+        best_score = max((c.get("score", 0) for c in completed), default=0)
+        lines = [
+            f"Username       : {username}",
+            f"Email          : {prof.get('email', '') if prof else ''}",
+            f"Total Score    : {pdata.get('total_score', 0)}",
+            f"Best Rank      : {get_rank(best_score)}",
+            f"Cases Played   : {len(completed)}",
+            f"Cases Solved   : {sum(1 for c in completed if c.get('solved'))}",
+            f"Saved Games    : {len(unfinished)}",
+            "",
+            f"ACHIEVEMENTS ({len(unlocked)} / {len(ACHIEVEMENTS)}):",
+        ]
+        for title, desc in ACHIEVEMENTS:
+            mark = "[✓]" if title in unlocked else "[ ]"
+            lines.append(f"  {mark} {title} — {desc}")
+        return make_response(
+            sid, sess, "menu",
+            "DETECTIVE DOSSIER",
+            "PROFILE & ACHIEVEMENTS",
+            "Admin credentials are locked." if username == ADMIN_USERNAME else "Your standing and unlocked badges.",
+            lines,
+            [],
+            nav_options=[
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
         )
 
     if scr == "difficulty_menu":
@@ -447,7 +718,8 @@ def render_screen(sid, sess):
 
     if scr == "leaderboards_menu":
         profiles = load_json_file(PROFILES_PATH, [])
-        ranked_global = sort_by_key_desc(profiles if isinstance(profiles, list) else [], "total_score")
+        players_only = [p for p in (profiles if isinstance(profiles, list) else []) if p.get("username") != ADMIN_USERNAME]
+        ranked_global = sort_by_key_desc(players_only, "total_score")
         lines = ["GLOBAL LEADERBOARD — ALL DETECTIVES"]
         if not ranked_global:
             lines.append("No registered detectives yet.")
@@ -738,9 +1010,11 @@ def render_screen(sid, sess):
         if not sess["collected_evidence"]:
             lines.append("  None collected yet.")
         else:
+            verified = sess.get("verified_evidence", {})
             for ev_id in sess["collected_evidence"]:
                 item = data["evidence"][ev_id]
-                lines.append(f"  {ev_id} — {item['description']} ({item['location']} · {item['object']})")
+                tag = f" [{verified[ev_id]}]" if ev_id in verified else ""
+                lines.append(f"  {ev_id}{tag} — {item['description']} ({item['location']} · {item['object']})")
 
         lines.append("")
         lines.append("DISCOVERED CONNECTIONS:")
@@ -801,18 +1075,52 @@ def render_screen(sid, sess):
             options.append({
                 "id": "use_hint",
                 "value": key,
-                "idx": f"0{key}",
                 "label": f"HINT {key}" + ("  (UNLOCKED)" if used else "  (-5 PTS)"),
                 "icon": "help",
             })
-        options.append({"id": "goto_case_menu", "idx": "00", "label": "BACK TO CASE MENU", "icon": "back"})
+        options.append({"id": "goto_verify", "label": "VERIFY EVIDENCE (FREE)", "icon": "check"})
         return make_response(
             sid, sess, "menu",
             "ADVISOR CHANNEL",
-            "REQUEST HINT",
-            "Each new hint deducts 5 points once.",
-            ["Re-reading an unlocked hint is free."],
+            "HINTS & VERIFICATION",
+            "Each new hint deducts 5 points once. Verification is free.",
+            [],
             options,
+            nav_options=[
+                {"id": "goto_case_menu", "label": "BACK", "icon": "back"},
+                {"id": "save_and_exit", "label": "SAVE & EXIT", "icon": "save"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
+        )
+
+    if scr == "verify_menu":
+        verified = sess.get("verified_evidence", {})
+        options = []
+        lines = []
+        if not sess["collected_evidence"]:
+            lines.append("Collect some evidence first before verifying.")
+        else:
+            for ev_id in sess["collected_evidence"]:
+                st = verified.get(ev_id, "UNVERIFIED")
+                options.append({
+                    "id": "verify_evidence",
+                    "value": ev_id,
+                    "label": f"{ev_id} [{st}]",
+                    "meta": data["evidence"][ev_id]["description"],
+                    "icon": "check" if st == "RELIABLE" else "search",
+                })
+        return make_response(
+            sid, sess, "menu",
+            "FORENSIC LAB",
+            "VERIFY EVIDENCE",
+            "Check whether a clue is Reliable or Misleading.",
+            lines,
+            options,
+            nav_options=[
+                {"id": "goto_hints", "label": "BACK", "icon": "back"},
+                {"id": "goto_board", "label": "EVIDENCE BOARD", "icon": "board"},
+                {"id": "goto_main", "label": "MAIN MENU", "icon": "home"},
+            ],
         )
 
     if scr == "accusation_target":
@@ -909,13 +1217,22 @@ def render_screen(sid, sess):
     if scr == "case_over":
         draft = sess.get("accusation_draft", {})
         solved = bool(draft.get("solved"))
+        elapsed = draft.get("elapsed_seconds", get_elapsed_seconds(sess))
+        mins, secs = elapsed // 60, elapsed % 60
         lines = [
             draft.get("ending", "The investigation has been closed."),
             "",
             f"FINAL SCORE: {sess['score']} / 100",
             f"RANK: {get_rank(sess['score'])}",
             f"WRONG ACCUSATIONS: {sess['wrong_accusations']}",
+            f"TIME TAKEN: {mins:02d}:{secs:02d}",
         ]
+        unlocked_now = draft.get("achievements", [])
+        if unlocked_now:
+            lines.append("")
+            lines.append("ACHIEVEMENTS UNLOCKED:")
+            for t in unlocked_now:
+                lines.append(f"  ★ {t}")
         return make_response(
             sid, sess, "menu",
             "CASE SOLVED" if solved else "CASE CLOSED",
@@ -953,7 +1270,21 @@ def handle_game_action(sess, action, value):
         sess["screen"] = "archives_menu"
     elif action == "goto_help":
         sess["screen"] = "help_menu"
+    elif action == "goto_profile":
+        sess["screen"] = "profile_menu"
+    elif action == "goto_admin_panel":
+        if sess.get("username") == ADMIN_USERNAME:
+            sess["screen"] = "admin_panel"
+    elif action == "goto_admin_accounts":
+        if sess.get("username") == ADMIN_USERNAME:
+            sess["screen"] = "admin_accounts"
+    elif action == "goto_admin_stats":
+        if sess.get("username") == ADMIN_USERNAME:
+            sess["screen"] = "admin_stats"
     elif action == "start_case":
+        if sess.get("username") == ADMIN_USERNAME:
+            sess["screen"] = "admin_panel"
+            return
         if value in CASES_BY_TITLE:
             load_case_into_session(sess, value, None)
             sess["screen"] = "case_intro"
@@ -1083,6 +1414,20 @@ def handle_game_action(sess, action, value):
         sess["last_message_type"] = "warning"
     elif action == "goto_hints":
         sess["screen"] = "hints_menu"
+    elif action == "goto_verify":
+        sess["screen"] = "verify_menu"
+    elif action == "verify_evidence":
+        if value in sess["collected_evidence"]:
+            verdict = verify_one_evidence(data, value)
+            if "verified_evidence" not in sess:
+                sess["verified_evidence"] = {}
+            sess["verified_evidence"][value] = verdict
+            if verdict == "RELIABLE":
+                sess["last_message"] = f"[VERDICT: RELIABLE] {value} directly supports a deduction or final proof."
+                sess["last_message_type"] = "evidence"
+            else:
+                sess["last_message"] = f"[VERDICT: MISLEADING] {value} does not connect to the core proof (possible red herring)."
+                sess["last_message_type"] = "warning"
     elif action == "use_hint":
         if value in data["hints"]:
             text = data["hints"][value]
@@ -1135,8 +1480,13 @@ def handle_game_action(sess, action, value):
                 sc_msg = add_score(sess, 15, "Supported final accusation")
                 sess["last_message"] = f"[CASE SOLVED]\n{sc_msg}"
                 sess["last_message_type"] = "evidence"
-                sess["accusation_draft"] = {"solved": True, "ending": sol["ending"]}
-                save_finished_game(sess, True)
+                fin_data, new_ach = save_finished_game(sess, True)
+                sess["accusation_draft"] = {
+                    "solved": True,
+                    "ending": sol["ending"],
+                    "elapsed_seconds": fin_data["elapsed_seconds"],
+                    "achievements": new_ach,
+                }
                 sess["screen"] = "case_over"
                 return
             sess["wrong_accusations"] += 1
@@ -1145,8 +1495,13 @@ def handle_game_action(sess, action, value):
             sess["last_message_type"] = "warning"
 
         if sess["wrong_accusations"] >= 3:
-            sess["accusation_draft"] = {"solved": False, "ending": "You exhausted all 3 accusation attempts. The case file has been sealed."}
-            save_finished_game(sess, False)
+            fin_data, new_ach = save_finished_game(sess, False)
+            sess["accusation_draft"] = {
+                "solved": False,
+                "ending": "You exhausted all 3 accusation attempts. The case file has been sealed.",
+                "elapsed_seconds": fin_data["elapsed_seconds"],
+                "achievements": new_ach,
+            }
             sess["screen"] = "case_over"
         else:
             sess["screen"] = "case_menu"
@@ -1201,7 +1556,7 @@ def api_register():
     }
     profiles.append(new_user)
     save_json_file(PROFILES_PATH, profiles)
-    save_json_file(get_user_file(username), {"unfinished_games": {}, "completed_cases": [], "total_score": 0})
+    save_json_file(get_user_file(username), {"unfinished_games": {}, "completed_cases": [], "total_score": 0, "achievements": []})
     write_log("AUTH", f"REGISTER success user='{username}' -> saved to user_profiles.json & {username}.json")
     return jsonify({"ok": True, "user": {"username": username, "email": email, "totalScore": 0}})
 
@@ -1239,7 +1594,8 @@ def api_login():
 @app.route("/api/leaderboard", methods=["GET"])
 def api_leaderboard():
     profiles = load_json_file(PROFILES_PATH, [])
-    ranked = sort_by_key_desc(profiles if isinstance(profiles, list) else [], "total_score")
+    players_only = [p for p in (profiles if isinstance(profiles, list) else []) if p.get("username") != ADMIN_USERNAME]
+    ranked = sort_by_key_desc(players_only, "total_score")
     out = [{"username": p.get("username", "Unknown"), "total_score": p.get("total_score", 0)} for p in ranked]
     write_log("SEND", f"GET /api/leaderboard -> {len(out)} detectives")
     return jsonify({"global": out})
@@ -1279,6 +1635,8 @@ def serve_frontend(path):
         return send_from_directory(DIST_DIR, path)
     return send_from_directory(DIST_DIR, "index.html")
 
+
+ensure_admin_account()
 
 if __name__ == "__main__":
     write_log("SERVER", f"Flask bridge started on http://127.0.0.1:5000 ({len(CASE_ORDER)} cases loaded from Python modules)")
